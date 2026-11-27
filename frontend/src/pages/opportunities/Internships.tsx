@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../../lib/apiClient";
 import {
   getRecommendedMatches,
   isWithinPostingAge,
+  isJobExpired,
   MAX_ACTIVE_POSTING_AGE_DAYS,
   syncLiveJobs,
   sortMatchesByScore,
@@ -58,7 +59,6 @@ export function Internships() {
   const [locationPreset, setLocationPreset] = useState<string>(restoredState?.locationPreset ?? "ALL");
   const [stageFilter, setStageFilter] = useState<string>(restoredState?.stageFilter ?? "ALL");
   const [workplaceFilter, setWorkplaceFilter] = useState<string>(restoredState?.workplaceFilter ?? "ALL");
-  const [onlyEligible, setOnlyEligible] = useState<boolean>(restoredState?.onlyEligible ?? false);
   const [sortBy, setSortBy] = useState<"recent" | "stipend" | "match">(
     restoredState?.sortBy === "stipend"
       ? "stipend"
@@ -168,7 +168,6 @@ export function Internships() {
       locationPreset,
       stageFilter,
       workplaceFilter,
-      onlyEligible,
       sortBy,
       page,
       loadedItems: loadedInternships,
@@ -188,10 +187,9 @@ export function Internships() {
     if (locationPreset !== "ALL") count++;
     if (stageFilter !== "ALL") count++;
     if (workplaceFilter !== "ALL") count++;
-    if (onlyEligible) count++;
     if (regionScope !== "india") count++;
     return count;
-  }, [selectedRole, locationPreset, stageFilter, workplaceFilter, onlyEligible, regionScope]);
+  }, [selectedRole, locationPreset, stageFilter, workplaceFilter, regionScope]);
 
   const resetAllFilters = () => {
     clearListState("internships");
@@ -199,7 +197,6 @@ export function Internships() {
     setLocationPreset("ALL");
     setStageFilter("ALL");
     setWorkplaceFilter("ALL");
-    setOnlyEligible(false);
     setRegionScope("india");
     setSortBy("recent");
     setPage(1);
@@ -228,6 +225,7 @@ export function Internships() {
         const newItems = res.items.filter((j) =>
           isInternshipListing(j)
           && isWithinPostingAge(j, MAX_ACTIVE_POSTING_AGE_DAYS)
+          && !isJobExpired(j)
           && !existing.has(j.job_id)
         );
         return [...prev, ...newItems];
@@ -243,22 +241,11 @@ export function Internships() {
     }
   };
 
-  // Secondary client filter for "Eligible for my profile only"
   const visibleInternships = useMemo(() => {
-    const eligibleInternships = onlyEligible
-      ? loadedInternships.filter((job) => {
-          if (hasResume) {
-            return job.eligibility?.status === "ELIGIBLE" || job.eligibility?.status === "LIKELY_ELIGIBLE";
-          }
-          return job.student_eligible || job.fresher_eligible;
-        })
-      : loadedInternships;
-
-    // Eligibility is a personalized view, so surface the strongest eligible
-    // match first even when the discovery list is otherwise sorted by recency.
-    if (!onlyEligible && sortBy !== "match") return eligibleInternships;
-    return sortMatchesByScore(eligibleInternships);
-  }, [loadedInternships, onlyEligible, hasResume, sortBy]);
+    const active = loadedInternships.filter((job) => !isJobExpired(job));
+    if (sortBy !== "match") return active;
+    return sortMatchesByScore(active);
+  }, [loadedInternships, sortBy]);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 pb-6 animate-fade-in-up">
@@ -435,19 +422,7 @@ export function Internships() {
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
-          {hasResume && (
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <input
-                type="checkbox"
-                checked={onlyEligible}
-                onChange={(e) => setOnlyEligible(e.target.checked)}
-                className="peer sr-only"
-              />
-              <span aria-hidden="true" className={`relative h-5 w-9 rounded-full transition-colors ${onlyEligible ? "bg-emerald-500 dark:bg-emerald-600" : "bg-slate-300 dark:bg-slate-600"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${onlyEligible ? "translate-x-4" : "translate-x-0.5"}`} /></span>
-              Eligible for my profile
-            </label>
-          )}
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
           <span className="text-[11px] text-slate-500 dark:text-slate-400">Sort and filters update listings automatically.</span>
         </div>
       </div>
@@ -491,9 +466,7 @@ export function Internships() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
             <div>
               <span className="text-sm font-semibold text-ink-900 dark:text-slate-100">
-                {onlyEligible
-                  ? `Showing ${visibleInternships.length} eligible internship${visibleInternships.length === 1 ? "" : "s"}`
-                  : `Showing ${visibleInternships.length} of ${totalCount} active internship${totalCount === 1 ? "" : "s"}`}
+                {`Showing ${visibleInternships.length} of ${totalCount} active internship${totalCount === 1 ? "" : "s"}`}
               </span>
               <span className="ml-2 hidden text-xs text-slate-500 sm:inline dark:text-slate-400">
                 Verified live from connected employer ATS boards

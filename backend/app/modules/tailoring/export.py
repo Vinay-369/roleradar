@@ -63,6 +63,9 @@ def _append_populated_sections(parsed_data: dict, section_order: list | tuple) -
         "publications": ("publications_raw", "publications"),
         "research": ("research_raw", "research"),
         "languages": ("languages", "languages_raw", "languages_known"),
+        "leadership": ("leadership", "leadership_raw"),
+        "volunteer": ("volunteer", "volunteer_raw", "volunteering"),
+        "side_quests": ("side_quests", "extracurricular"),
     }
     for section, keys in fields.items():
         if section not in present and any(parsed_data.get(key) for key in keys):
@@ -382,6 +385,9 @@ def render_text_from_structured(parsed_data: dict) -> str:
     optional_sections = (
         ("PUBLICATIONS", parsed_data.get("publications_raw", []) or parsed_data.get("publications", [])),
         ("RESEARCH EXPERIENCE", parsed_data.get("research_raw", []) or parsed_data.get("research", [])),
+        ("LEADERSHIP & ACTIVITIES", parsed_data.get("leadership", []) or parsed_data.get("leadership_raw", [])),
+        ("VOLUNTEER EXPERIENCE", parsed_data.get("volunteer", []) or parsed_data.get("volunteer_raw", [])),
+        ("SIDE QUESTS & INTERESTS", parsed_data.get("side_quests", []) or parsed_data.get("side_quests_raw", [])),
     )
     for heading, items in optional_sections:
         if items:
@@ -1240,6 +1246,27 @@ def render_pdf_from_structured(
                     story.append(Paragraph(esc(str(langs)), body_style))
                 rendered_sections.add("languages")
 
+    # Render Leadership, Volunteer, and Extracurricular if present and not yet rendered
+    for sec_key, field_names, default_heading in [
+        ("leadership", ("leadership", "leadership_raw"), "LEADERSHIP & ACTIVITIES"),
+        ("volunteer", ("volunteer", "volunteer_raw", "volunteering"), "VOLUNTEER EXPERIENCE"),
+        ("side_quests", ("side_quests", "extracurricular"), "EXTRACURRICULAR ACTIVITIES"),
+    ]:
+        if sec_key not in rendered_sections:
+            sec_data = None
+            for fn in field_names:
+                if parsed_data.get(fn):
+                    sec_data = parsed_data.get(fn)
+                    break
+            if sec_data:
+                add_section_header(std_headings.get(sec_key, default_heading))
+                items_list = sec_data if isinstance(sec_data, list) else [sec_data]
+                for item in items_list:
+                    clean_b = _BULLET_PREFIX_RE.sub("", str(item)).strip()
+                    if clean_b:
+                        story.append(Paragraph(f"&bull;&nbsp;&nbsp;{esc(clean_b)}", bullet_style))
+                rendered_sections.add(sec_key)
+
     # Render any custom sections from additional_sections not yet rendered
     add_secs = parsed_data.get("additional_sections", [])
     if add_secs:
@@ -1271,6 +1298,13 @@ def render_pdf_from_structured(
                     clean_b = _BULLET_PREFIX_RE.sub("", str(item)).strip()
                     if clean_b:
                         story.append(Paragraph(f"&bull;&nbsp;&nbsp;{esc(clean_b)}", bullet_style))
+                if not ev_units and not items:
+                    sec_text = add_sec.get("text", "") if isinstance(add_sec, dict) else getattr(add_sec, "text", "")
+                    if sec_text:
+                        for line in str(sec_text).split("\n"):
+                            clean_b = _BULLET_PREFIX_RE.sub("", line).strip()
+                            if clean_b:
+                                story.append(Paragraph(f"&bull;&nbsp;&nbsp;{esc(clean_b)}", bullet_style))
                 rendered_sections.add(sec_title.lower())
 
     doc.build(story)
@@ -2042,6 +2076,63 @@ def render_docx_from_structured(
                 _set_run_color(r_lang, INK_900)
                 rendered_sections.add("languages")
 
+        # Leadership
+        elif sec_lower in ("leadership", "leadership & activities") and "leadership" not in rendered_sections:
+            leads = parsed_data.get("leadership", []) or parsed_data.get("leadership_raw", [])
+            if leads:
+                add_section_header(std_headings.get("leadership", "LEADERSHIP & ACTIVITIES"))
+                for item in leads:
+                    item_str = str(item).strip()
+                    if not item_str:
+                        continue
+                    clean_b = _BULLET_PREFIX_RE.sub("", item_str).strip()
+                    p_b = document.add_paragraph(style="List Bullet")
+                    p_b.paragraph_format.space_before = Pt(0)
+                    p_b.paragraph_format.space_after = Pt(1)
+                    p_b.paragraph_format.left_indent = Inches(0.2)
+                    r_b = p_b.add_run(clean_b)
+                    r_b.font.size = body_font_pt
+                    _set_run_color(r_b, INK_900)
+                rendered_sections.add("leadership")
+
+        # Volunteer
+        elif sec_lower in ("volunteer", "volunteer experience") and "volunteer" not in rendered_sections:
+            vols = parsed_data.get("volunteer", []) or parsed_data.get("volunteer_raw", [])
+            if vols:
+                add_section_header(std_headings.get("volunteer", "VOLUNTEER EXPERIENCE"))
+                for item in vols:
+                    item_str = str(item).strip()
+                    if not item_str:
+                        continue
+                    clean_b = _BULLET_PREFIX_RE.sub("", item_str).strip()
+                    p_b = document.add_paragraph(style="List Bullet")
+                    p_b.paragraph_format.space_before = Pt(0)
+                    p_b.paragraph_format.space_after = Pt(1)
+                    p_b.paragraph_format.left_indent = Inches(0.2)
+                    r_b = p_b.add_run(clean_b)
+                    r_b.font.size = body_font_pt
+                    _set_run_color(r_b, INK_900)
+                rendered_sections.add("volunteer")
+
+        # Side Quests
+        elif sec_lower in ("side_quests", "side quests & interests", "interests") and "side_quests" not in rendered_sections:
+            sqs = parsed_data.get("side_quests", []) or parsed_data.get("side_quests_raw", [])
+            if sqs:
+                add_section_header(std_headings.get("side_quests", "SIDE QUESTS & INTERESTS"))
+                for item in sqs:
+                    item_str = str(item).strip()
+                    if not item_str:
+                        continue
+                    clean_b = _BULLET_PREFIX_RE.sub("", item_str).strip()
+                    p_b = document.add_paragraph(style="List Bullet")
+                    p_b.paragraph_format.space_before = Pt(0)
+                    p_b.paragraph_format.space_after = Pt(1)
+                    p_b.paragraph_format.left_indent = Inches(0.2)
+                    r_b = p_b.add_run(clean_b)
+                    r_b.font.size = body_font_pt
+                    _set_run_color(r_b, INK_900)
+                rendered_sections.add("side_quests")
+
     # Render any custom sections from additional_sections not yet rendered
     add_secs = parsed_data.get("additional_sections", [])
     if add_secs:
@@ -2085,6 +2176,18 @@ def render_docx_from_structured(
                         r_b = p_b.add_run(clean_b)
                         r_b.font.size = body_font_pt
                         _set_run_color(r_b, INK_900)
+                raw_text = (
+                    add_sec.get("text")
+                    if isinstance(add_sec, dict)
+                    else getattr(add_sec, "text", None)
+                )
+                if raw_text and not ev_units and not items:
+                    p_txt = document.add_paragraph()
+                    p_txt.paragraph_format.space_before = Pt(0)
+                    p_txt.paragraph_format.space_after = Pt(1.5)
+                    r_txt = p_txt.add_run(str(raw_text).strip())
+                    r_txt.font.size = body_font_pt
+                    _set_run_color(r_txt, INK_900)
                 rendered_sections.add(sec_title.lower())
 
     buffer = io.BytesIO()

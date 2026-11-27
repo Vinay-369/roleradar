@@ -329,6 +329,10 @@ async def create_custom_job_endpoint(
         jd_text=payload.jd_text,
         user_id=str(current_user["_id"]),
     )
+    from app.modules.jobs.verification import is_opportunity_expired
+    job["is_expired"] = is_opportunity_expired(job)
+    if job["is_expired"] and job.get("verification_status") not in ("CLOSED", "EXPIRED"):
+        job["verification_status"] = "EXPIRED"
     return JobOut(**_strip_for_detail(job))
 
 
@@ -403,4 +407,8 @@ async def get_job(
     except Exception:
         pass
 
+    from app.modules.jobs.verification import is_opportunity_expired
+    job["is_expired"] = is_opportunity_expired(job)
+    if job["is_expired"] and job.get("verification_status") not in ("CLOSED", "EXPIRED"):
+        job["verification_status"] = "EXPIRED"
     return JobOut(**_strip_for_detail(job))

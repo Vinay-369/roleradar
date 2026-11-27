@@ -113,7 +113,29 @@ export type JobMatch = {
   registration_closing_date?: string | null;
   application_deadline?: string | null;
   end_date?: string | null;
+  is_expired?: boolean;
 };
+
+export function isJobExpired(job: JobMatch): boolean {
+  if (job.is_expired) return true;
+  if (job.verification_status === "EXPIRED" || job.verification_status === "CLOSED") {
+    return true;
+  }
+  const deadline = job.registration_closing_date || job.application_deadline || job.end_date;
+  if (deadline) {
+    const trimmed = deadline.trim();
+    const deadlineTime = Date.parse(trimmed);
+    if (!Number.isNaN(deadlineTime)) {
+      // If deadline is date-only (e.g. YYYY-MM-DD), grant through end of that day
+      const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(trimmed);
+      const endOfDeadline = isDateOnly ? deadlineTime + 86_400_000 - 1 : deadlineTime;
+      if (endOfDeadline < Date.now()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 /**
  * Orders matches by the score the user sees on the card. Missing scores are
@@ -130,6 +152,7 @@ export function sortMatchesByScore(matches: JobMatch[]): JobMatch[] {
 }
 
 export function isWithinPostingAge(job: JobMatch, maxAgeDays: number): boolean {
+  if (isJobExpired(job)) return false;
   if (job.posted_at) {
     const postedAt = Date.parse(job.posted_at);
     if (!Number.isNaN(postedAt)) {

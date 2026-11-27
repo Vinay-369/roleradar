@@ -7,7 +7,7 @@ export interface OpportunityListState {
   locationPreset: string;
   stageFilter: string;
   workplaceFilter: string;
-  onlyEligible: boolean;
+  onlyEligible?: boolean;
   sortBy: string;
   page: number;
   loadedItems: JobMatch[];

@@ -362,3 +362,53 @@ def test_legacy_provider_experience_stays_unknown_without_jd_requirement():
 
 def test_entry_level_label_does_not_infer_numeric_experience():
     assert extract_experience_bounds("Entry-level role; freshers welcome.") == (None, None)
+
+
+def test_expired_deadline_transitions_opportunity_to_expired():
+    from datetime import datetime, timezone, timedelta
+    from app.modules.jobs.verification import verify_opportunity_sync, is_opportunity_expired, OpportunityLifecycleStatus
+
+    now = datetime(2026, 11, 25, 12, 0, 0, tzinfo=timezone.utc)
+    expired_job = {
+        "id": "job_exp_01",
+        "title": "Software Engineer",
+        "company": "Tech Corp",
+        "apply_url": "https://boards.greenhouse.io/techcorp/jobs/123",
+        "application_deadline": "2026-10-15",
+        "posted_days_ago": 10,
+    }
+    assert is_opportunity_expired(expired_job, now=now) is True
+
+    vres = verify_opportunity_sync(expired_job, now=now, enforce_direct_apply=True)
+    assert vres.status == OpportunityLifecycleStatus.EXPIRED
+    assert "Application deadline (2026-10-15) has passed" in vres.reason
+
+    future_job = {
+        "id": "job_active_01",
+        "title": "Software Engineer",
+        "company": "Tech Corp",
+        "apply_url": "https://boards.greenhouse.io/techcorp/jobs/456",
+        "application_deadline": "2026-12-31",
+        "posted_days_ago": 5,
+    }
+    assert is_opportunity_expired(future_job, now=now) is False
+    vres_future = verify_opportunity_sync(future_job, now=now, enforce_direct_apply=True)
+    assert vres_future.status == OpportunityLifecycleStatus.VERIFIED_ACTIVE
+
+
+def test_curated_provider_query_excludes_expired_deadlines():
+    provider = CuratedJobProvider(None)
+    query = provider._build_mongo_query({})
+    nor_clause = next(
+        clause["$nor"]
+        for clause in query["$and"]
+        if "$nor" in clause
+    )
+    keys_checked = set()
+    for branch in nor_clause:
+        for k in branch:
+            keys_checked.add(k)
+    assert "application_deadline" in keys_checked
+    assert "registration_closing_date" in keys_checked
+    assert "end_date" in keys_checked
+

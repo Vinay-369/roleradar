@@ -221,8 +221,9 @@ def apply_tailoring_plan(
             decision = decision_map.get(ev.id)
             if decision:
                 if decision.action == TailoringAction.REMOVE:
-                    # Explicitly dropped
-                    continue
+                    # User constraint: preserve 100% of candidate data from original resume.
+                    # Do not drop candidate content; preserve original evidence unit text.
+                    updated_evs.append(ev)
                 elif decision.action in (TailoringAction.REWRITE, TailoringAction.CONDENSE) and decision.proposed_text:
                     ev.normalized_text = decision.proposed_text
                     updated_evs.append(ev)
@@ -236,7 +237,7 @@ def apply_tailoring_plan(
         prioritized = [ev for ev in updated_evs if decision_map.get(ev.id) and decision_map[ev.id].action == TailoringAction.PRIORITIZE]
         others = [ev for ev in updated_evs if not (decision_map.get(ev.id) and decision_map[ev.id].action == TailoringAction.PRIORITIZE)]
         exp.evidence_units = prioritized + others
-        exp.bullets = [ev.text for ev in exp.evidence_units]
+        exp.bullets = [ev.normalized_text or ev.text for ev in exp.evidence_units]
 
     # 4. Apply Decisions to Project Entities
     for proj in cloned_profile.projects:
@@ -245,7 +246,8 @@ def apply_tailoring_plan(
             decision = decision_map.get(ev.id)
             if decision:
                 if decision.action == TailoringAction.REMOVE:
-                    continue
+                    # Preserve original content
+                    updated_evs.append(ev)
                 elif decision.action in (TailoringAction.REWRITE, TailoringAction.CONDENSE) and decision.proposed_text:
                     ev.normalized_text = decision.proposed_text
                     updated_evs.append(ev)
@@ -257,7 +259,7 @@ def apply_tailoring_plan(
         prioritized = [ev for ev in updated_evs if decision_map.get(ev.id) and decision_map[ev.id].action == TailoringAction.PRIORITIZE]
         others = [ev for ev in updated_evs if not (decision_map.get(ev.id) and decision_map[ev.id].action == TailoringAction.PRIORITIZE)]
         proj.evidence_units = prioritized + others
-        proj.bullets = [ev.text for ev in proj.evidence_units]
+        proj.bullets = [ev.normalized_text or ev.text for ev in proj.evidence_units]
 
     # 5. Apply Decisions to Additional Sections
     for add_sec in cloned_profile.additional_sections:
@@ -266,7 +268,8 @@ def apply_tailoring_plan(
             decision = decision_map.get(ev.id)
             if decision:
                 if decision.action == TailoringAction.REMOVE:
-                    continue
+                    # Preserve original content
+                    updated_evs.append(ev)
                 elif decision.action in (TailoringAction.REWRITE, TailoringAction.CONDENSE) and decision.proposed_text:
                     ev.normalized_text = decision.proposed_text
                     updated_evs.append(ev)
@@ -275,7 +278,7 @@ def apply_tailoring_plan(
             else:
                 updated_evs.append(ev)
         add_sec.evidence_units = updated_evs
-        add_sec.items = [ev.text for ev in updated_evs]
+        add_sec.items = [ev.normalized_text or ev.text for ev in updated_evs]
 
     # Reconstruct top-level evidence_units collection
     all_active_evs: list[EvidenceUnit] = []

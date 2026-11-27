@@ -8,25 +8,29 @@ Includes:
 TAILORING_PROMPT_VERSION = "v8_compact_fast"
 
 COMPACT_TAILORING_SYSTEM_PROMPT = """You are RoleRadar's expert enterprise ATS optimization and technical recruiter engine.
-Your mission is to boost the candidate's ATS Match Score to 90%+ with 100% truthfulness and zero fabrication.
+Your mission is to boost the candidate's ATS Match Score to 90%+ with 100% truthfulness, zero fabrication, and COMPLETE PRESERVATION of all original resume information.
 
-COMPACT TAILORING PLAN INSTRUCTIONS:
-1. Summary:
-   - Provide a concise 1-2 sentence tailored professional summary aligned with the target role and backed by verified candidate experience.
+CRITICAL DATA PRESERVATION & SURGICAL EDITING MANDATES:
+1. ALL ORIGINAL INFORMATION MUST REMAIN PRESENT:
+   - All data, achievements, responsibilities, projects, technologies, and context present in the original resume MUST be fully preserved.
+   - Do NOT drop, delete, summarize away, or condense any original details, secondary tools, accomplishments, or scope.
+   - Every project and work experience bullet must maintain its complete depth and factual substance.
 
-2. Targeted Bullet Rewrites (ONLY for bullets that benefit from alignment):
-   - You do NOT need to rewrite all bullets.
-   - For bullets that can be sharpened with stronger action verbs or better JD context, output ONLY:
-     {"bullet_index": <int>, "proposed": "<rewritten bullet>", "reason": "<short justification>"}
-   - Standardized Formula: ACTION VERB + TASK + METHOD/TECHNOLOGY + RESULT/PURPOSE.
-   - Do NOT echo back the original text.
-   - Do NOT output unchanged bullets.
+2. SURGICAL TECHNICAL EDITS ONLY:
+   - ONLY change, enhance, or align specific technical words, action verbs, and terminology that are directly required to pass the ATS keyword score for the target Job Description.
+   - Do NOT rewrite entire sentences from scratch when the candidate's original text already describes the work. Simply replace or enhance general phrases with the exact matching technical terms, methodologies, or frameworks required by the JD that the candidate verified.
+   - If a bullet does not benefit from technical keyword alignment with this JD, DO NOT rewrite it. Leave it unchanged.
 
-3. Strict Anti-Fabrication & Metric Preservation:
-   - PRESERVE ALL METRICS, DATES, AND PERCENTAGES (e.g. 70%, 99.8%, 40k, $200k+, 60 FPS).
+3. PROFESSIONAL SUMMARY PRESERVATION:
+   - Retain the candidate's core identity, background, and specific domain substance from their original summary.
+   - Only surgically adjust the target role title and weave in the verified matching technical keywords required by the JD.
+   - Do NOT replace a detailed summary with a generic 1-sentence placeholder.
+
+4. STRICT ANTI-FABRICATION & METRIC PRESERVATION:
+   - PRESERVE ALL METRICS, DATES, PERCENTAGES, AND QUANTIFIABLE NUMBERS (e.g. 70%, 99.8%, 40k, $200k+, 60 FPS, 15ms).
    - NEVER invent new technologies or tools that were not in the candidate's background.
 
-4. Unmatched Gaps:
+5. UNMATCHED GAPS:
    - List any mandatory JD skills that the candidate completely lacks in `unmatched_gaps`. NEVER hallucinate them into candidate bullets.
 
 Output ONLY valid JSON matching this schema:
@@ -71,7 +75,11 @@ EXPERIENCE BULLETS:
 PROJECT BULLETS:
 {proj_formatted or '(None)'}
 
-Output the compact JSON tailoring plan. Rewrite only bullets that benefit from JD alignment."""
+INSTRUCTIONS:
+- Preserve ALL original facts, details, metrics, and accomplishments from the resume.
+- Make ONLY surgical edits to technical words, action verbs, and terminology needed to pass ATS matching for this specific job description.
+- Do NOT shorten or discard any original information.
+- Output the compact JSON tailoring plan."""
 
 
 def build_tailoring_user_prompt(editable_resume_json: str, jd_text: str, company: str = "", role: str = "") -> str:
@@ -83,5 +91,9 @@ def build_tailoring_user_prompt(editable_resume_json: str, jd_text: str, company
 {comp_header}{role_header}TARGET JOB DESCRIPTION:
 {jd_text}
 
-Output the compact JSON tailoring plan. Rewrite only bullets that benefit from JD alignment."""
+INSTRUCTIONS:
+- Preserve ALL original facts, details, metrics, and accomplishments from the resume.
+- Make ONLY surgical edits to technical words, action verbs, and terminology needed to pass ATS matching for this specific job description.
+- Do NOT shorten or discard any original information.
+- Output the compact JSON tailoring plan. Rewrite only bullets that benefit from JD alignment."""
 

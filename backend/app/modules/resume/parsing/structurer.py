@@ -835,6 +835,21 @@ PREPOSITIONS_CONJUNCTIONS = {
 }
 
 
+def _extract_project_title_and_tech(line: str) -> tuple[str, str]:
+    paren_m = re.search(r"^(.*?)\s*\(([^)]+)\)$", line)
+    if paren_m:
+        return paren_m.group(1).strip(), paren_m.group(2).strip()
+    pipe_m = re.search(r"^(.*?)\s*[|–—]\s*([A-Za-z0-9\s,\+/#\.\-]+)$", line)
+    if pipe_m:
+        cand_t, cand_tech = pipe_m.group(1).strip(), pipe_m.group(2).strip()
+        if "," in cand_tech or any(t in cand_tech.lower() for t in ["python", "java", "react", "node", "sql", "aws", "docker", "ml", "dl"]):
+            return cand_t, cand_tech
+    trailing_m = re.search(r"^(.*?)\s+([A-Za-z0-9#\+\.\-]+(?:\s*,\s*[A-Za-z0-9#\+\.\-]+)+)$", line)
+    if trailing_m:
+        return trailing_m.group(1).strip(), trailing_m.group(2).strip()
+    return line, ""
+
+
 def parse_projects_section(lines: list[str]) -> list[Any]:
     from app.modules.resume.models import ProjectEntity
     projects: list[ProjectEntity] = []
@@ -890,12 +905,7 @@ def parse_projects_section(lines: list[str]) -> list[Any]:
             b_cand = b_cand.strip()
             if 1 <= len(t_cand.split()) <= 10 and len(b_cand.split()) >= 3 and t_cand.split()[0].lower() not in STRONG_ACTION_VERBS:
                 flush_proj()
-                paren_m = re.search(r"^(.*?)\s*\(([^)]+)\)$", t_cand)
-                if paren_m:
-                    current_title = paren_m.group(1).strip()
-                    current_tech = paren_m.group(2).strip()
-                else:
-                    current_title = t_cand
+                current_title, current_tech = _extract_project_title_and_tech(t_cand)
                 if b_cand:
                     current_bullets.append(b_cand)
                 continue
@@ -904,12 +914,7 @@ def parse_projects_section(lines: list[str]) -> list[Any]:
         if _looks_like_project_title(clean):
             if current_bullets or current_title:
                 flush_proj()
-            paren_m = re.search(r"^(.*?)\s*\(([^)]+)\)$", clean)
-            if paren_m:
-                current_title = paren_m.group(1).strip()
-                current_tech = paren_m.group(2).strip()
-            else:
-                current_title = clean
+            current_title, current_tech = _extract_project_title_and_tech(clean)
             continue
 
         # Bullet point
@@ -1114,7 +1119,7 @@ def _structure_education(lines: list[str]) -> list[str]:
 
 DEGREE_PATTERNS = [
     re.compile(
-        r"\b(?:pre-university\s+course|master\s+of\s+science|bachelor\s+of\s+science|master\s+of\s+arts|bachelor\s+of\s+arts|master\s+of\s+engineering|bachelor\s+of\s+engineering|master\s+of\s+technology|bachelor\s+of\s+technology|master\s+of\s+business|bachelor\s+of\s+business|doctor\s+of\s+philosophy|master\s+of\s+commerce|bachelor\s+of\s+commerce|master(?:\'s)?|bachelor(?:\'s)?|ph\.?d\.?|doctorate|m\.?s\.?|b\.?s\.?|b\.?tech\.?|m\.?tech\.?|b\.?e\.?|m\.?e\.?|b\.?sc\.?|m\.?sc\.?|b\.?a\.?|m\.?a\.?|b\.?com\.?|m\.?com\.?|b\.?eng\.?|m\.?eng\.?|diploma|associate(?:\s+of|\s+degree)?|certificate(?:\s+in)?|degree)\b",
+        r"\b(?:pre-university(?:\s+course)?|p\.?u\.?c\.?|s\.?s\.?l\.?c\.?|10th(?:\s+standard|\s+grade)?|12th(?:\s+standard|\s+grade)?|class\s+(?:x|xii|10|12)(?:th)?|hsc|intermediate|matriculation|secondary\s+school(?:\s+leaving\s+certificate)?|senior\s+secondary|high\s+school\s+diploma|master\s+of\s+science|bachelor\s+of\s+science|master\s+of\s+arts|bachelor\s+of\s+arts|master\s+of\s+engineering|bachelor\s+of\s+engineering|master\s+of\s+technology|bachelor\s+of\s+technology|master\s+of\s+business|bachelor\s+of\s+business|doctor\s+of\s+philosophy|master\s+of\s+commerce|bachelor\s+of\s+commerce|master(?:\'s)?|bachelor(?:\'s)?|ph\.?d\.?|doctorate|m\.?s\.?|b\.?s\.?|b\.?tech\.?|m\.?tech\.?|b\.?e\.?|m\.?e\.?|b\.?sc\.?|m\.?sc\.?|b\.?a\.?|m\.?a\.?|b\.?com\.?|m\.?com\.?|b\.?eng\.?|m\.?eng\.?|diploma|associate(?:\s+of|\s+degree)?|certificate(?:\s+in)?|degree)\b",
         re.IGNORECASE,
     ),
 ]
@@ -1125,7 +1130,7 @@ _DATE_SINGLE_RE = re.compile(
 )
 
 _GPA_RE = re.compile(
-    r"(?:(?:cgpa|percentage|score|gpa)\s*[:|-]?\s*([0-9\.]+\s*%?(?:\s*(?:\/|\%)\s*[0-9\.]+)?)|([0-4]\.[0-9]{1,2}\s*\/\s*[0-4]\.[0-9]{1,2})|([0-9]{1,2}\.[0-9]{1,2}\s*\/\s*10(?:\.0)?))",
+    r"(?:(?:cgpa|percentage|score|gpa)\s*[:|-]?\s*([0-9\.]+\s*%?(?:\s*(?:\/|\%)\s*[0-9\.]+)?)|([0-4]\.[0-9]{1,2}\s*\/\s*[0-4]\.[0-9]{1,2})|([0-9]{1,2}\.[0-9]{1,2}\s*\/\s*10(?:\.0)?)|(?:\b(?:\d{1,2}(?:\.\d{1,2})?|\d{2,3})\s*%))",
     re.IGNORECASE,
 )
 
@@ -1152,11 +1157,12 @@ def parse_education_section(lines: list[str]) -> list[Any]:
 
         if current_entry_lines:
             prev_text = " ".join(current_entry_lines)
-            has_date_or_grade = bool(re.search(r"\b(?:\d{4}|cgpa|percentage|\bgrades?\b)\b", prev_text, re.IGNORECASE))
-            is_new_inst = bool(_INSTITUTION_RE.search(clean_line)) and not bool(re.search(r"\b(?:\d{4}|cgpa|percentage|\bgrades?\b)\b", clean_line, re.IGNORECASE))
-            is_new_degree = bool(any(p.search(clean_line) for p in DEGREE_PATTERNS)) and not bool(re.search(r"\b(?:\d{4}|cgpa|percentage|\bgrades?\b)\b", clean_line, re.IGNORECASE))
+            has_inst = bool(_INSTITUTION_RE.search(prev_text))
+            is_new_inst = bool(_INSTITUTION_RE.search(clean_line))
+            has_deg = any(p.search(prev_text) for p in DEGREE_PATTERNS)
+            is_new_degree = any(p.search(clean_line) for p in DEGREE_PATTERNS)
 
-            if (has_date_or_grade and (is_new_inst or is_new_degree)) or (len(current_entry_lines) >= 3 and (is_new_inst or is_new_degree)):
+            if (is_new_inst and has_inst) or (is_new_degree and has_deg and has_inst):
                 raw_entries.append(current_entry_lines)
                 current_entry_lines = [clean_line]
                 continue
@@ -1175,10 +1181,11 @@ def parse_education_section(lines: list[str]) -> list[Any]:
         loc_cand = None
 
         for s in entry_lines:
-            # Extract GPA
+            s = re.sub(r"\s+technical$", "", s, flags=re.IGNORECASE).strip()
+            # Extract GPA / Percentage
             gpa_m = _GPA_RE.search(s)
             if gpa_m and not gpa_cand:
-                gpa_cand = gpa_m.group(0).strip()
+                gpa_cand = gpa_m.group(0).strip(" —-:|")
 
             # Extract Date
             date_m = _DATE_RANGE_RE.search(s) or _DATE_SINGLE_RE.search(s)
@@ -1188,12 +1195,20 @@ def parse_education_section(lines: list[str]) -> list[Any]:
             # Clean line of dates, gpa, and minor
             clean_text = _GPA_RE.sub("", s)
             clean_text = _DATE_RANGE_RE.sub("", clean_text)
+            clean_text = _DATE_SINGLE_RE.sub("", clean_text)
             clean_text = _MINOR_RE.sub("", clean_text)
             clean_text = re.sub(r"\b(?:graduation|expected|dates?)\s*:\s*", "", clean_text, flags=re.IGNORECASE)
             clean_text = clean_text.strip(" *#=_~|•-–—\t\r\n,")
 
             if not clean_text:
                 continue
+
+            if _is_location_text(clean_text) and not loc_cand:
+                loc_cand = clean_text
+                continue
+
+            is_inst = bool(_INSTITUTION_RE.search(clean_text))
+            is_deg = any(p.search(clean_text) for p in DEGREE_PATTERNS)
 
             if any(p.search(clean_text) for p in DEGREE_PATTERNS):
                 segments = [p.strip(" *#=_~|•-–—\t\r\n,()") for p in re.split(r"[,|–—]", clean_text) if p.strip(" *#=_~|•-–—\t\r\n,()")]
@@ -1210,9 +1225,12 @@ def parse_education_section(lines: list[str]) -> list[Any]:
                     continue
                 elif not degree_cand:
                     degree_cand = clean_text
-            elif _INSTITUTION_RE.search(clean_text) or not inst_cand:
-                if not inst_cand:
-                    inst_cand = clean_text
+            elif is_inst and not inst_cand:
+                inst_cand = clean_text
+            elif is_deg and not degree_cand:
+                degree_cand = clean_text
+            elif not inst_cand:
+                inst_cand = clean_text
             elif not degree_cand:
                 degree_cand = clean_text
 
@@ -1235,7 +1253,10 @@ def _structure_education(lines: list[str]) -> list[str]:
 
     entries: list[str] = []
     for e in edu_entities:
-        parts = [e.degree, e.institution]
+        parts = [e.degree]
+        inst_line = e.institution + (f", {e.location}" if e.location else "")
+        if inst_line:
+            parts.append(inst_line)
         extra = []
         if e.gpa:
             extra.append(e.gpa)

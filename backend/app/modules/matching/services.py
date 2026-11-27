@@ -164,6 +164,9 @@ async def get_or_compute_matches(
     results = []
     uncached_jobs = []
 
+    from app.modules.jobs.verification import is_opportunity_expired
+    jobs = [j for j in jobs if not is_opportunity_expired(j)]
+
     for job in jobs:
         j_id = job["id"]
         created_val = job.get("created_at") or job.get("created")

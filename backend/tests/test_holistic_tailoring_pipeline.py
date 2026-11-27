@@ -492,9 +492,10 @@ async def test_full_pipeline_finalize_produces_validation_summary(mock_db, setti
 
     # Approve all pending changes
     for change in version["changes"]:
-        await services.set_change_status(
-            mock_db, user_id, str(version["_id"]), change["change_id"], ChangeStatus.APPROVED
-        )
+        if change.get("status") == "PENDING":
+            await services.set_change_status(
+                mock_db, user_id, str(version["_id"]), change["change_id"], ChangeStatus.APPROVED
+            )
 
     finalized = await services.finalize_tailoring(mock_db, user_id, str(version["_id"]), settings=settings)
 

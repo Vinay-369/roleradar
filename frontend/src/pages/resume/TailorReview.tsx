@@ -938,6 +938,14 @@ export function TailorReview() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-all hover:border-sky-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-500"
+              >
+                <Eye className="w-3.5 h-3.5 text-signal-600" />
+                <span>Preview Formatted PDF</span>
+              </button>
               {!isEditing ? (
                 <button
                   onClick={() => setIsEditing(true)}

@@ -44,7 +44,7 @@ export function ResumeDiffModal({ version, triggerButton, isOpen, onClose }: Res
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-5xl max-h-[90vh] rounded-2xl bg-white border border-ink-100 shadow-2xl flex flex-col overflow-hidden animate-fade-in-up"
+            className="w-full max-w-[96vw] xl:max-w-7xl max-h-[94vh] rounded-2xl bg-white border border-ink-100 shadow-2xl flex flex-col overflow-hidden animate-fade-in-up"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}

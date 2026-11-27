@@ -548,7 +548,7 @@ def measure_and_enforce_one_page_fit(
     template: str = "modern",
     max_pages: int = 1,
     required_skills: list[str] | None = None,
-    preserve_source_content: bool = False,
+    preserve_source_content: bool = True,
 ) -> tuple[str | dict, bool, int]:
     """
     Renders the tailored resume directly into the real PDF layout, measures actual page count using PyMuPDF,

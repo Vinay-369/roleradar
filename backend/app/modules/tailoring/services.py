@@ -335,22 +335,28 @@ def _merge_structured_tailoring(
     Pure-data dictionary merge of tailored content with 100% untouched protected sections.
     Zero regex text-splicing — physically prevents corruption and hallucination.
     """
-    merged = {
-        # PROTECTED SECTIONS: 100% untouched from master resume
-        "personal": copy.deepcopy(master_parsed.get("personal", {}) or master_parsed.get("personal_info", {}) or {}),
-        "education": copy.deepcopy(master_parsed.get("education", [])),
-        "education_raw": copy.deepcopy(master_parsed.get("education_raw", master_parsed.get("education", []))),
-        "experience": copy.deepcopy(master_parsed.get("experience", [])),
-        "projects": copy.deepcopy(master_parsed.get("projects", [])),
-        "certifications": copy.deepcopy(master_parsed.get("certifications", [])),
-        "achievements": copy.deepcopy(master_parsed.get("achievements", [])),
-        "publications": copy.deepcopy(master_parsed.get("publications", [])),
-        "research": copy.deepcopy(master_parsed.get("research", [])),
-        "languages": copy.deepcopy(master_parsed.get("languages", [])),
-        "links": copy.deepcopy(master_parsed.get("links", [])),
-        "additional_sections": copy.deepcopy(master_parsed.get("additional_sections", [])),
-        "evidence_units": copy.deepcopy(master_parsed.get("evidence_units", [])),
-    }
+    # Start with a complete deep copy of master_parsed so NO original section,
+    # key, detail, or custom field is ever lost or dropped.
+    merged = copy.deepcopy(master_parsed or {})
+
+    # Ensure baseline standard sections exist even if master_parsed omitted them
+    merged["personal"] = copy.deepcopy(master_parsed.get("personal", {}) or master_parsed.get("personal_info", {}) or {})
+    merged["education"] = copy.deepcopy(master_parsed.get("education", []))
+    merged["education_raw"] = copy.deepcopy(master_parsed.get("education_raw", master_parsed.get("education", [])))
+    merged["experience"] = copy.deepcopy(master_parsed.get("experience", []))
+    merged["experience_raw"] = copy.deepcopy(master_parsed.get("experience_raw", master_parsed.get("experience", [])))
+    merged["projects"] = copy.deepcopy(master_parsed.get("projects", []))
+    merged["projects_raw"] = copy.deepcopy(master_parsed.get("projects_raw", master_parsed.get("projects", [])))
+    merged["internships"] = copy.deepcopy(master_parsed.get("internships", []))
+    merged["internships_raw"] = copy.deepcopy(master_parsed.get("internships_raw", master_parsed.get("internships", [])))
+    merged["certifications"] = copy.deepcopy(master_parsed.get("certifications", []))
+    merged["achievements"] = copy.deepcopy(master_parsed.get("achievements", []))
+    merged["publications"] = copy.deepcopy(master_parsed.get("publications", []))
+    merged["research"] = copy.deepcopy(master_parsed.get("research", []))
+    merged["languages"] = copy.deepcopy(master_parsed.get("languages", []))
+    merged["links"] = copy.deepcopy(master_parsed.get("links", []))
+    merged["additional_sections"] = copy.deepcopy(master_parsed.get("additional_sections", []))
+    merged["evidence_units"] = copy.deepcopy(master_parsed.get("evidence_units", []))
 
     # 1. Summary
     sum_data = result_dict.get("summary")
@@ -363,7 +369,7 @@ def _merge_structured_tailoring(
     else:
         merged["summary"] = master_parsed.get("summary")
 
-    # 2. Skills
+    # 2. Skills (100% preservation of all candidate skills, plus JD reordering)
     skills_data = result_dict.get("skills", {})
     ordered_skills = skills_data.get("ordered_skills") or master_parsed.get("skills", [])
     if approved_change_ids is None or "chg_skills_reorder" in approved_change_ids:
@@ -371,20 +377,29 @@ def _merge_structured_tailoring(
     else:
         active_skills = list(master_parsed.get("skills", []))
 
+    # Ensure every single candidate master skill remains present in active_skills
+    seen_skills = {s.lower() for s in active_skills if s}
+    for orig_sk in master_parsed.get("skills", []):
+        if orig_sk and orig_sk.lower() not in seen_skills:
+            active_skills.append(orig_sk)
+            seen_skills.add(orig_sk.lower())
+
     # Add approved skill additions
     for idx, add in enumerate(skills_data.get("additions", [])):
         cid = add.get("change_id") or f"chg_skill_add_{idx}"
         if approved_change_ids is None or cid in approved_change_ids:
             sk = add.get("skill", "").strip()
-            if sk and sk.lower() not in {s.lower() for s in active_skills}:
+            if sk and sk.lower() not in seen_skills:
                 active_skills.append(sk)
+                seen_skills.add(sk.lower())
     merged["skills"] = active_skills
     if master_parsed.get("skills_categorized"):
         merged["skills_categorized"] = copy.deepcopy(master_parsed["skills_categorized"])
 
     # 3. Experience Bullets - 100% Retain All Master Bullets (Tailor only targeted entries)
-    master_exp = master_parsed.get("experience_raw", [])
+    master_exp = master_parsed.get("experience_raw", master_parsed.get("experience", []))
     exp_rewrites = result_dict.get("experience_bullets", [])
+    merged_exp_entities = copy.deepcopy(merged.get("experience", []))
     if exp_rewrites:
         merged_exp = copy.deepcopy(master_exp)
         for idx, item in enumerate(exp_rewrites):
@@ -438,13 +453,29 @@ def _merge_structured_tailoring(
                         merged_exp[-1]["bullets"].append(prop_str)
                     else:
                         merged_exp.append(prop_str)
+
+            # Synchronize to structured experience entities
+            if prop_str and orig_str and merged_exp_entities:
+                clean_orig_str = re.sub(r"^[\u2022\u25cf\u25e6\u2023\u2043\u2219\-\*\s]+", "", orig_str).strip()
+                for ent in merged_exp_entities:
+                    if isinstance(ent, dict) and "bullets" in ent:
+                        for b_idx_ent, b_text in enumerate(ent.get("bullets", [])):
+                            clean_b = re.sub(r"^[\u2022\u25cf\u25e6\u2023\u2043\u2219\-\*\s]+", "", str(b_text)).strip()
+                            if orig_str in str(b_text) or str(b_text) in orig_str or (clean_orig_str and clean_orig_str.lower() in clean_b.lower()):
+                                ent["bullets"][b_idx_ent] = prop_str
+                                break
+
         merged["experience_raw"] = merged_exp
+        if merged_exp_entities:
+            merged["experience"] = merged_exp_entities
+            merged["experience_entities"] = copy.deepcopy(merged_exp_entities)
     else:
         merged["experience_raw"] = copy.deepcopy(master_exp)
 
     # 4. Project Bullets - 100% Retain All Master Projects (Tailor only targeted entries)
-    master_proj = master_parsed.get("projects_raw", [])
+    master_proj = master_parsed.get("projects_raw", master_parsed.get("projects", []))
     proj_rewrites = result_dict.get("project_bullets", [])
+    merged_proj_entities = copy.deepcopy(merged.get("projects", []))
     if proj_rewrites:
         merged_proj = copy.deepcopy(master_proj)
         for idx, item in enumerate(proj_rewrites):
@@ -507,7 +538,22 @@ def _merge_structured_tailoring(
                         merged_proj[-1]["bullets"].append(prop_str)
                     else:
                         merged_proj.append(prop_str)
+
+            # Synchronize to structured project entities
+            if prop_str and orig_str and merged_proj_entities:
+                clean_orig_str = re.sub(r"^[\u2022\u25cf\u25e6\u2023\u2043\u2219\-\*\s]+", "", orig_str).strip()
+                for ent in merged_proj_entities:
+                    if isinstance(ent, dict) and "bullets" in ent:
+                        for b_idx_ent, b_text in enumerate(ent.get("bullets", [])):
+                            clean_b = re.sub(r"^[\u2022\u25cf\u25e6\u2023\u2043\u2219\-\*\s]+", "", str(b_text)).strip()
+                            if orig_str in str(b_text) or str(b_text) in orig_str or (clean_orig_str and clean_orig_str.lower() in clean_b.lower()):
+                                ent["bullets"][b_idx_ent] = prop_str
+                                break
+
         merged["projects_raw"] = merged_proj
+        if merged_proj_entities:
+            merged["projects"] = merged_proj_entities
+            merged["projects_entities"] = copy.deepcopy(merged_proj_entities)
     else:
         merged["projects_raw"] = copy.deepcopy(master_proj)
 

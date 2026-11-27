@@ -84,6 +84,7 @@ export type JobDetail = {
   registration_closing_date?: string | null;
   application_deadline?: string | null;
   end_date?: string | null;
+  is_expired?: boolean;
 };
 
 export type JobMatchLookup = {

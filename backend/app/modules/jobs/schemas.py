@@ -49,6 +49,7 @@ class JobOut(BaseModel):
     registration_closing_date: str | None = None
     application_deadline: str | None = None
     end_date: str | None = None
+    is_expired: bool = False
     apply_url: str | None = None
     source_job_id: str | None = None
     source_url: str | None = None

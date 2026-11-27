@@ -82,6 +82,70 @@ class VerificationResult:
     url_type: ApplicationUrlType = ApplicationUrlType.UNVERIFIED
 
 
+def parse_deadline_datetime(val: str | datetime | None) -> datetime | None:
+    """Parses a deadline or registration closing date into an aware UTC datetime."""
+    if not val:
+        return None
+    if isinstance(val, datetime):
+        if val.tzinfo is None:
+            return val.replace(tzinfo=timezone.utc)
+        return val
+    if isinstance(val, str):
+        cleaned = val.strip()
+        if not cleaned:
+            return None
+        # Try standard ISO format
+        try:
+            dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                # If only date was provided (e.g. 2026-10-21), treat deadline as end of that day
+                if len(cleaned) <= 10:
+                    dt = dt.replace(hour=23, minute=59, second=59, tzinfo=timezone.utc)
+                else:
+                    dt = dt.replace(tzinfo=timezone.utc)
+            return dt
+        except (ValueError, TypeError):
+            pass
+        # Common text formats
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%m/%d/%Y", "%B %d, %Y", "%b %d, %Y"):
+            try:
+                dt = datetime.strptime(cleaned, fmt)
+                return dt.replace(hour=23, minute=59, second=59, tzinfo=timezone.utc)
+            except (ValueError, TypeError):
+                continue
+    return None
+
+
+def is_opportunity_expired(opportunity: dict, now: datetime | None = None) -> bool:
+    """Returns True if the opportunity has an expired deadline, is inactive, or marked EXPIRED/CLOSED."""
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if opportunity.get("verification_status") in (
+        OpportunityLifecycleStatus.EXPIRED.value,
+        OpportunityLifecycleStatus.CLOSED.value,
+        "EXPIRED",
+        "CLOSED",
+    ):
+        return True
+    if opportunity.get("is_active") is False:
+        return True
+    provider_status = str(opportunity.get("status") or "").lower()
+    if provider_status in ("closed", "expired", "archived", "filled", "inactive"):
+        return True
+
+    deadline_val = (
+        opportunity.get("registration_closing_date")
+        or opportunity.get("application_deadline")
+        or opportunity.get("end_date")
+        or opportunity.get("expiration_date")
+    )
+    if deadline_val:
+        deadline_dt = parse_deadline_datetime(deadline_val)
+        if deadline_dt and deadline_dt < now:
+            return True
+    return False
+
+
 def validate_apply_url(url: str | None) -> tuple[bool, str]:
     """Validates that an apply_url is syntactically valid and not a placeholder."""
     if url is None or not isinstance(url, str):
@@ -242,7 +306,25 @@ def verify_opportunity_sync(
             url_type=url_type,
         )
 
-    # 4. Freshness & Verification Recency Check
+    # 4. Application Deadline / Registration Closing Date Expiration Check
+    deadline_val = (
+        opportunity.get("registration_closing_date")
+        or opportunity.get("application_deadline")
+        or opportunity.get("end_date")
+        or opportunity.get("expiration_date")
+    )
+    if deadline_val:
+        deadline_dt = parse_deadline_datetime(deadline_val)
+        if deadline_dt and deadline_dt < now:
+            return VerificationResult(
+                status=OpportunityLifecycleStatus.EXPIRED,
+                reason=f"Application deadline ({deadline_val}) has passed.",
+                verified_at=now_iso,
+                method="deadline_evaluation",
+                url_type=url_type,
+            )
+
+    # 5. Freshness & Verification Recency Check
     source = opportunity.get("source")
     if source in ("greenhouse", "lever", "smartrecruiters"):
         last_verified_at = opportunity.get("last_verified_at")

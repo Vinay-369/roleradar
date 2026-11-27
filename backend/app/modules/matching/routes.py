@@ -177,6 +177,8 @@ async def recommended_matches(
         search_filters["limit"] = max(total_count, 1)
 
     jobs = await jobs_services.search_jobs(db, search_filters, user_id=user_id)
+    from app.modules.jobs.verification import is_opportunity_expired
+    jobs = [j for j in jobs if not is_opportunity_expired(j)]
     if live_only:
         jobs = [j for j in jobs if j.get("source") == "live" or (j.get("apply_url") and "example.com" not in j.get("apply_url", ""))]
 

@@ -82,6 +82,18 @@ class CuratedJobProvider:
 
         and_clauses: list[dict] = [status_clause] if status_clause else []
 
+        # Exclude listings whose application deadline has already passed
+        if not filters.get("include_expired"):
+            today_date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            and_clauses.append({
+                "$nor": [
+                    {"registration_closing_date": {"$gt": "", "$lt": today_date_str}},
+                    {"application_deadline": {"$gt": "", "$lt": today_date_str}},
+                    {"end_date": {"$gt": "", "$lt": today_date_str}},
+                    {"expiration_date": {"$gt": "", "$lt": today_date_str}},
+                ]
+            })
+
         # 2. User isolation
         user_id = filters.get("user_id")
         user_clause = {"$or": [{"source": {"$ne": "custom"}}, {"user_id": user_id}]} if user_id else {"source": {"$ne": "custom"}}
@@ -360,6 +372,9 @@ class CuratedJobProvider:
         from app.modules.jobs.taxonomy import normalize_provider_experience
         for job in jobs:
             normalize_provider_experience(job)
+        if not filters.get("include_expired"):
+            from app.modules.jobs.verification import is_opportunity_expired
+            jobs = [j for j in jobs if not is_opportunity_expired(j)]
         return jobs
 
     async def count(self, filters: dict) -> int:
