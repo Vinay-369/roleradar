@@ -313,7 +313,7 @@ export function JobDetail() {
                 rel="noopener noreferrer"
                 className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
               >
-                Original job posting <ExternalLink size={12} />
+                {isBenchmark ? "Company careers page" : "Original job posting"} <ExternalLink size={12} />
               </a>
             )}
           </div>

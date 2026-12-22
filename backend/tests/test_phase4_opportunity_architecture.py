@@ -525,7 +525,8 @@ async def test_copilot_context_custom_job_user_isolation(db, settings):
     # Insert a public curated job
     curated_job = {
         "id": "job_public_tech_01",
-        "source": "curated",
+        "source": "curated_benchmark",
+        "verification_status": "MARKET_BENCHMARK",
         "title": "Python Developer",
         "company": "Public Tech Global",
         "jd_text": "Requirements:\n- Python.",
@@ -547,6 +548,17 @@ async def test_copilot_context_custom_job_user_isolation(db, settings):
 
     # 3. Public curated job remains available
     assert "job_public_tech_01" in alice_matched_ids
+
+    # A stale match must not bypass current ownership or completeness checks.
+    await db[Collections.JOBS].update_one(
+        {"id": curated_job["id"]}, {"$set": {"completeness_status": "INSUFFICIENT"}}
+    )
+    await db[Collections.JOB_MATCHES].insert_many([
+        {"user_id": user_bob_id, "job_id": job_id, "overall_score": 90}
+        for job_id in (curated_job["id"], alice_custom_job["id"])
+    ])
+    refreshed = await build_copilot_context(user_bob_id, db, settings)
+    assert refreshed.top_job_matches == []
 
 
 

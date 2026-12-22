@@ -98,7 +98,11 @@ async def build_copilot_context(
             jobs_cursor = db[Collections.JOBS].find({"id": {"$in": job_ids}})
             jobs_by_id = {j["id"]: j async for j in jobs_cursor}
             for m in cached_matches:
-                j = jobs_by_id.get(m["job_id"], {})
+                j = jobs_by_id.get(m["job_id"])
+                if not j or j.get("completeness_status") == "INSUFFICIENT":
+                    continue
+                if j.get("source") == "custom" and j.get("user_id") != user_id:
+                    continue
                 m_data = m.get("match_data", {})
                 top_matches.append({
                     "job_id": m["job_id"],
@@ -108,9 +112,11 @@ async def build_copilot_context(
                     "apply_readiness": m_data.get("apply_readiness", "READY" if m.get("overall_score", 0) >= 70 else "DEVELOPING"),
                     "missing_skills": m_data.get("missing_skills", []),
                 })
-        else:
+        if not top_matches:
             # 2. Cold-start fallback: evaluate at most 5 jobs (not 100), eliminating CPU/embedding bottleneck
-            sample_jobs = await jobs_services.search_jobs(db, {"limit": 5}, user_id=user_id)
+            sample_jobs = await jobs_services.search_jobs(
+                db, {"limit": 5, "for_recommendations": True}, user_id=user_id
+            )
             if sample_jobs:
                 from app.core.config import get_settings
                 from app.core.embeddings.factory import build_embedding_provider

@@ -115,7 +115,7 @@ def test_description_quality_decoupled_from_role_relevance():
         ("CONTENT WRITER", "Copywriter"),
         ("Proof Reader", "Copywriter"),
         ("Senior Network Engineer", "Infrastructure Engineer"),
-        ("Manager- Application Security", "Application Security"),
+        ("Manager- Application Security", "Application Security Engineer"),
         ("Enterprise Solutions Consultant", "Technology Consultant"),
         ("Lead - Advanced Analytics", "Data Analyst"),
         ("Enterprise Account Executive", "Sales Executive"),

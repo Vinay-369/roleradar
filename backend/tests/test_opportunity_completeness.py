@@ -161,12 +161,12 @@ def test_internship_completeness_stipend_optional():
     assert eval_res.is_skills_disclosed is True
 
 
-def test_mongo_query_filters_out_insufficient():
+def test_recommendation_query_filters_out_insufficient():
     """
-    CuratedJobProvider._build_mongo_query must exclude INSUFFICIENT records by default.
+    Exclude insufficient records from recommendations while keeping discovery open.
     """
     provider = CuratedJobProvider(None)
-    query = provider._build_mongo_query({})
+    query = provider._build_mongo_query({"for_recommendations": True})
     and_clauses = query.get("$and", [])
     insufficient_clauses = [
         c for c in and_clauses if c.get("completeness_status") == {"$ne": "INSUFFICIENT"}

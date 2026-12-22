@@ -16,6 +16,19 @@ class MockAIProvider:
         json_mode: bool = False,
         model_override: str | None = None,
     ) -> str:
+        # Chat prompts mention other features, including interview preparation.
+        # Only structured requests should enter those JSON response branches.
+        if not json_mode:
+            return (
+                "Demo mode is active. I can’t provide personalized answers with the mock provider. "
+                "Open Master Resume to review your extracted skills and ATS feedback."
+            )
+
+        # The compact pipeline reconstructs KEEP decisions for unchanged bullets.
+        # Never supply fictional experience or metrics for this request.
+        if '"experience_rewrites"' in system_prompt and '"project_rewrites"' in system_prompt:
+            return json.dumps({"experience_rewrites": [], "project_rewrites": []})
+
         # Check if prompting for resume tailoring
         if "resume tailoring" in system_prompt.lower() or "PROPOSE TAILORING" in user_prompt.upper() or "MASTER RESUME" in user_prompt:
             # Extract sample skills from user prompt

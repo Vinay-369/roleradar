@@ -241,8 +241,9 @@ def test_truth_guard_enforces_source_coverage_and_accidental_loss():
             )
         ]
     )
-    tailored_no_reason = apply_tailoring_plan(profile, plan_no_reason)
-    _, report_no_reason = validate_tailored_profile_truth_guard(profile, tailored_no_reason, plan_no_reason)
+    # Use actual loss for both guard checks. Plan application preserves source
+    # content even when a model requests removal.
+    _, report_no_reason = validate_tailored_profile_truth_guard(profile, dropped_profile, plan_no_reason)
     assert not report_no_reason.is_valid
     assert any("missing a mandatory reason" in v for v in report_no_reason.violations)
 
@@ -257,8 +258,7 @@ def test_truth_guard_enforces_source_coverage_and_accidental_loss():
             )
         ]
     )
-    tailored_with_reason = apply_tailoring_plan(profile, plan_with_reason)
-    _, report_with_reason = validate_tailored_profile_truth_guard(profile, tailored_with_reason, plan_with_reason)
+    _, report_with_reason = validate_tailored_profile_truth_guard(profile, dropped_profile, plan_with_reason)
     assert report_with_reason.is_valid
     assert report_with_reason.source_coverage_summary["removed"] == 1
     assert report_with_reason.source_coverage_summary["accidental_loss"] == 0

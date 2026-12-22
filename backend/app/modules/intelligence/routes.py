@@ -214,6 +214,7 @@ async def get_dashboard(
                 "job_id": m["job_id"],
                 "job_title": m["job_title"],
                 "company": m["company"],
+                "verification_status": m.get("verification_status"),
                 "overall_score": m["overall_score"],
                 "apply_readiness": m["apply_readiness"],
                 "missing_skills": m["missing_skills"],

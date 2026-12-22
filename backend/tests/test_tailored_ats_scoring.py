@@ -27,6 +27,8 @@ def settings():
 
 
 class MockTailoringAIProvider:
+    proposal = "Optimized backend REST APIs with Python, reducing latency by 45%"
+
     async def complete(
         self,
         system_prompt: str,
@@ -40,8 +42,8 @@ class MockTailoringAIProvider:
                 {
                     "change_id": "c1",
                     "original": "Worked on backend REST APIs with Python, reducing latency by 45%",
-                    "proposed": "Architected high-throughput REST APIs with Python, FastAPI, Docker, and MongoDB, reducing latency by 45%",
-                    "reason": "Aligns with target JD technical keywords and adds strong action verb",
+                    "proposed": self.proposal,
+                    "reason": "Emphasizes the measured latency improvement with a strong action verb",
                     "source_evidence": "Worked on backend REST APIs with Python, reducing latency by 45%",
                     "confidence": 0.95,
                     "status": "PENDING",
@@ -101,8 +103,8 @@ def test_keyword_density_catches_actual_keyword_spamming():
     assert score.over_optimization_warning is True
 
 
-@pytest.mark.asyncio
-async def test_finalize_tailoring_persists_quality_audit_and_boosts_metrics(db, settings):
+@pytest.fixture
+async def audit_candidate(db, settings):
     user, _ = await auth_services.register_user(db, settings, "audit_test@example.com", "supersecret1", "Tester", None)
     user_id = str(user["_id"])
 
@@ -130,11 +132,51 @@ async def test_finalize_tailoring_persists_quality_audit_and_boosts_metrics(db, 
     from app.modules.jobs import repositories as jobs_repo
     jobs = await jobs_repo.find_jobs(db, {}, limit=1)
     job = jobs[0]
+    return user_id, job["id"]
+
+
+@pytest.mark.asyncio
+async def test_ats_uses_resume_skills_before_profile_onboarding(db, settings, audit_candidate):
+    from app.modules.intelligence.routes import get_ats_score
+    from app.modules.matching.routes import match_single_job
+
+    user_id, _ = audit_candidate
+    job = await jobs_services.create_custom_job(
+        db, user_id=user_id, company="Example", title="Backend Developer",
+        jd_text="Backend Developer\nRequirements:\n- Experience with Python, FastAPI and Docker.",
+    )
+    args = dict(job_id=job["id"], current_user={"_id": user_id}, db=db, settings=settings)
+    ats = await get_ats_score(version_id=None, **args)
+    match = await match_single_job(**args)
+    assert ats.required_skills == match.match.skill_score > 0
+    assert ats.role_alignment == match.match.role_score
+
+
+@pytest.mark.asyncio
+async def test_skills_list_does_not_prove_tools_used_in_experience(db, settings, audit_candidate):
+    user_id, job_id = audit_candidate
+    ai_service = AIService(settings)
+    provider = MockTailoringAIProvider()
+    provider.proposal = (
+        "Architected high-throughput REST APIs with Python, FastAPI, Docker, "
+        "and MongoDB, reducing latency by 45%"
+    )
+    ai_service._provider = provider
+    version = await tailoring_services.generate_tailoring(db, ai_service, user_id, job_id)
+    with pytest.raises(tailoring_services.InvalidChangeStatusError, match="verified source evidence"):
+        await tailoring_services.set_change_status(
+            db, user_id, str(version["_id"]), "c1", ChangeStatus.APPROVED
+        )
+
+
+@pytest.mark.asyncio
+async def test_finalize_tailoring_persists_quality_audit_and_boosts_metrics(db, settings, audit_candidate):
+    user_id, job_id = audit_candidate
 
     ai_service = AIService(settings)
     ai_service._provider = MockTailoringAIProvider()
 
-    version = await tailoring_services.generate_tailoring(db, ai_service, user_id, job["id"])
+    version = await tailoring_services.generate_tailoring(db, ai_service, user_id, job_id)
     version_id = str(version["_id"])
 
     # Approve the high-impact change
@@ -143,7 +185,7 @@ async def test_finalize_tailoring_persists_quality_audit_and_boosts_metrics(db, 
     finalized = await tailoring_services.finalize_tailoring(db, user_id, version_id, settings=settings)
 
     assert finalized["is_finalized"] is True
-    assert "Architected high-throughput REST APIs with Python, FastAPI, Docker" in finalized["final_text"]
+    assert "Optimized backend REST APIs with Python" in finalized["final_text"]
     assert "audit" in finalized
     assert "strict_ats_score" in finalized["audit"]
     assert "recruiter_impact" in finalized["audit"]
@@ -218,7 +260,8 @@ async def test_get_ats_score_with_version_id_produces_different_results(db, sett
     # Proves they produce DIFFERENT and IMPROVED results
     assert master_ats.overall != tailored_ats.overall
     assert tailored_ats.overall > master_ats.overall
-    assert tailored_ats.required_skills > master_ats.required_skills
+    # Rewording a bullet improves impact without adding any new skills.
+    assert tailored_ats.required_skills == master_ats.required_skills > 0
 
 
 @pytest.mark.asyncio

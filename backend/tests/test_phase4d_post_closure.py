@@ -74,11 +74,11 @@ def test_experience_extraction_all_explicit_forms():
 
     # Freshers
     p_min, p_max, p_raw = _extract_experience_from_text("Freshers can apply")
-    assert p_min == 0.0 and p_max == 1.0
+    assert (p_min, p_max, p_raw) == (None, None, "Fresher / Entry level")
 
     # Entry level
     p_min, p_max, p_raw = _extract_experience_from_text("Entry level candidates welcome")
-    assert p_min == 0.0 and p_max == 1.0
+    assert (p_min, p_max, p_raw) == (None, None, "Fresher / Entry level")
 
 
 def test_experience_unstated_fallback_zero_fabrication():
@@ -299,6 +299,11 @@ def test_smartrecruiters_bosch_lead_hardware_engineer_normalization():
         "refNumber": "REF123456",
     }
 
+    without_link = provider.normalize_smartrecruiters_job(raw, "boschgroup")
+    assert not without_link["apply_url"]
+    assert without_link["is_direct_apply"] is False
+
+    raw["applyUrl"] = "https://jobs.smartrecruiters.com/boschgroup/744000147209508/apply"
     normalized = provider.normalize_smartrecruiters_job(raw, "boschgroup")
 
     assert normalized["title"] == "Lead Hardware Engineer"

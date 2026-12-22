@@ -80,7 +80,20 @@ class CuratedJobProvider:
                     ],
                 }
 
+        user_id = filters.get("user_id")
+        # The ownership clause below scopes private listings to this user.
+        if (
+            status_clause and user_id
+            and not filters.get("active_discovery_only")
+            and not filters.get("direct_apply_only")
+        ):
+            status_clause = {"$or": [status_clause, {
+                "source": "custom",
+                "verification_status": OpportunityLifecycleStatus.VERIFIED_ACTIVE.value,
+            }]}
         and_clauses: list[dict] = [status_clause] if status_clause else []
+        if filters.get("for_recommendations"):
+            and_clauses.append({"completeness_status": {"$ne": "INSUFFICIENT"}})
 
         # Exclude listings whose application deadline has already passed
         if not filters.get("include_expired"):
@@ -95,7 +108,6 @@ class CuratedJobProvider:
             })
 
         # 2. User isolation
-        user_id = filters.get("user_id")
         user_clause = {"$or": [{"source": {"$ne": "custom"}}, {"user_id": user_id}]} if user_id else {"source": {"$ne": "custom"}}
         and_clauses.append(user_clause)
 

@@ -6,6 +6,7 @@ export type DashboardData = {
   skill_coverage: number;
   top_matches: {
     job_id: string; job_title: string; company: string;
+    verification_status?: string | null;
     overall_score: number; apply_readiness: string; missing_skills: string[];
   }[];
   application_counts: Record<string, number>;

@@ -104,6 +104,15 @@ async def test_ai_supplied_source_evidence_cannot_ground_a_fabricated_skill(db, 
 
 
 @pytest.mark.asyncio
+async def test_skill_name_must_not_be_a_substring(db, settings):
+    _, _, change = await _generate_with_skill_addition(
+        db, settings, skill="Java", source_evidence="Used Java.",
+        extra_resume_text="Built web applications using JavaScript.",
+    )
+    assert change["status"] == "NEEDS_USER_INPUT"
+
+
+@pytest.mark.asyncio
 async def test_resume_supported_skill_addition_can_be_approved_and_finalized(db, settings):
     user_id, version, change = await _generate_with_skill_addition(
         db,

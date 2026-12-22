@@ -587,6 +587,10 @@ def analyze_job_description(jd_text: str, title: str = "") -> StructuredJobRequi
     min_years: float | None = None
     max_years: float | None = None
 
+    has_duties = any(
+        section["category"] == RequirementCategory.RESPONSIBILITY and section["lines"]
+        for section in sections_map
+    )
     for sec in sections_map:
         sec_cat = sec["category"]
         sec_heading = sec["heading"]
@@ -653,7 +657,7 @@ def analyze_job_description(jd_text: str, title: str = "") -> StructuredJobRequi
                     "lead", "manage", "support", "ensure", "participate", "collaborate",
                     "execute", "create", "implement", "coordinate", "requirement analysis"
                 ])
-                if is_bullet or is_action:
+                if is_bullet or (is_action and not has_duties):
                     responsibilities.append(clean_l)
                     requirements.append(JobRequirement(
                         id=f"req_{len(requirements)}",

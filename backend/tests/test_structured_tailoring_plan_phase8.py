@@ -127,11 +127,13 @@ def test_generate_and_apply_structured_tailoring_plan():
 
     # Verify Experience Entity mutated deterministically:
     # 1. Python bullet rewritten
-    # 2. Perl bullet removed
-    assert len(tailored_profile.experience[0].evidence_units) == 1
+    # 2. A REMOVE suggestion alone cannot discard candidate evidence.
+    assert len(tailored_profile.experience[0].evidence_units) == 2
     assert tailored_profile.experience[0].evidence_units[0].id == ev_python_id
     assert tailored_profile.experience[0].evidence_units[0].text == "Architected and deployed high-throughput REST APIs using Python and PostgreSQL."
-    assert len(tailored_profile.experience[0].bullets) == 1
+    assert len(tailored_profile.experience[0].bullets) == 2
+    assert tailored_profile.experience[0].evidence_units[1].id == ev_perl_id
+    assert tailored_profile.experience[0].bullets[1] == profile.experience[0].bullets[1]
     assert "Perl" not in tailored_profile.experience[0].bullets[0]
 
 
@@ -174,7 +176,9 @@ def test_condense_decision_records_multiple_source_ids():
 
     tailored = apply_tailoring_plan(profile, condense_plan)
 
-    assert len(tailored.experience[0].evidence_units) == 1
+    assert len(tailored.experience[0].evidence_units) == 2
+    assert tailored.experience[0].evidence_units[1] == profile.experience[0].evidence_units[1]
+    assert condense_plan.evidence_decisions[0].source_evidence_ids == [ev1_id, ev2_id]
     assert tailored.experience[0].evidence_units[0].text == condensed_text
     assert tailored.experience[0].evidence_units[0].id == ev1_id
 

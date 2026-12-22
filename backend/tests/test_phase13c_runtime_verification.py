@@ -451,6 +451,7 @@ async def test_task8_security_and_user_isolation():
     # Lever public job
     await db[Collections.JOBS].insert_one({
         "id": "lever_paytm_public_01",
+        "url_type": "DIRECT_REQUISITION",
         "source": "lever",
         "source_job_id": "paytm_public_01",
         "company_board": "paytm",
@@ -473,3 +474,11 @@ async def test_task8_security_and_user_isolation():
     alice_ids = [j["id"] for j in alice_feed]
     assert "lever_paytm_public_01" in alice_ids
     assert "custom_job_secret_01" in alice_ids
+
+    for filters in (
+        {},
+        {"user_id": "user_alice", "active_discovery_only": True},
+        {"user_id": "user_alice", "direct_apply_only": True},
+    ):
+        assert [job["id"] for job in await curated.search(filters)] == ["lever_paytm_public_01"]
+        assert await curated.count(filters) == 1

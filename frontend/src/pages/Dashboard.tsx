@@ -275,6 +275,9 @@ export function Dashboard() {
                       <div className="min-w-0">
                         <p className="line-clamp-2 text-xs font-bold leading-tight text-ink-900 group-hover:text-signal-700">{m.job_title}</p>
                         <p className="text-[11px] text-ink-500 mt-0.5 truncate">{m.company}</p>
+                        {m.verification_status === "MARKET_BENCHMARK" && (
+                          <p className="mt-1 text-[11px] font-medium text-ink-600">Benchmark · No active opening</p>
+                        )}
                       </div>
                     </Link>
                     <div className="flex w-full shrink-0 items-center justify-end gap-2">

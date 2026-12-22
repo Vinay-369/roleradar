@@ -859,9 +859,9 @@ export const DATA_SCIENCE_QUESTIONS: Record<string, InterviewQuestion[]> = {
     {
       question: "What is the difference between L1 (Lasso) and L2 (Ridge) Regularization?",
       category: "technical",
-      star_hint: "Discuss penalty terms ($|w|$ vs $w^2$), feature selection (sparsity in L1), and gradient descent geometry.",
+      star_hint: "Discuss penalty terms (|w| vs w²), feature selection (sparsity in L1), and gradient descent geometry.",
       strategy: "L1: absolute weights penalty -> drives coefficients to zero (feature selection). L2: squared weights -> shrinks weights smoothly.",
-      sample_answer: "\"L1 Regularization (Lasso) adds an absolute weight penalty ($\lambda \sum |w|$), driving less important feature coefficients exactly to zero, which makes it effective for automated feature selection. L2 Regularization (Ridge) adds a squared weight penalty ($\lambda \sum w^2$), shrinking all weights smoothly without setting them to zero, mitigating multicollinearity.\"",
+      sample_answer: "\"L1 Regularization (Lasso) adds an absolute weight penalty (λ ∑ |w|), driving less important feature coefficients exactly to zero, which makes it effective for automated feature selection. L2 Regularization (Ridge) adds a squared weight penalty (λ ∑ w²), shrinking all weights smoothly without setting them to zero, mitigating multicollinearity.\"",
       pitfalls: "Claiming L2 regularization sets weights completely to zero.",
     },
     {
@@ -893,23 +893,23 @@ export const DATA_SCIENCE_QUESTIONS: Record<string, InterviewQuestion[]> = {
       category: "technical",
       star_hint: "Discuss deep backpropagation, sigmoid/tanh saturation, ReLU activations, He/Xavier initialization, and Batch Normalization.",
       strategy: "1. Explain chain rule derivative multiplication in deep networks -> 2. ReLU activation -> 3. Residual connections & Batch Norm.",
-      sample_answer: "\"In deep networks using Sigmoid activations, derivatives are $<0.25$. Multiplying these across many layers during backpropagation causes gradients to exponentially approach zero (vanishing gradient). I mitigate this by using ReLU/Leaky ReLU activations, He initialization, Batch Normalization, and Residual connections (ResNets).\"",
+      sample_answer: "\"In deep networks using Sigmoid activations, derivatives are <0.25. Multiplying these across many layers during backpropagation causes gradients to exponentially approach zero (vanishing gradient). I mitigate this by using ReLU/Leaky ReLU activations, He initialization, Batch Normalization, and Residual connections (ResNets).\"",
       pitfalls: "Using Sigmoid activations throughout 50-layer deep networks without normalization.",
     },
     {
       question: "How does the Transformer Self-Attention mechanism work mathematically?",
       category: "technical",
-      star_hint: "Explain Query (Q), Key (K), Value (V), scaled dot-product attention formula $\text{Softmax}(QK^T / \sqrt{d_k})V$, and multi-head attention.",
-      strategy: "1. Compute Q, K, V projections -> 2. Scaled dot-product $QK^T / \sqrt{d_k}$ -> 3. Softmax weights applied to V -> 4. Multi-head projection.",
-      sample_answer: "\"Self-attention computes dynamic contextual relationships between all tokens: each token is projected into Query, Key, and Value vectors. Attention scores are calculated as $\text{Softmax}(QK^T / \sqrt{d_k})$ and multiplied by $V$. The scaling factor $\sqrt{d_k}$ prevents dot products from growing excessively large and pushing Softmax into saturated low-gradient regions.\"",
-      pitfalls: "Forgetting the scaling factor $\sqrt{d_k}$ or confusing self-attention with recurrent loops.",
+      star_hint: "Explain Query (Q), Key (K), Value (V), scaled dot-product attention formula softmax(QKᵀ / √(dₖ))V, and multi-head attention.",
+      strategy: "1. Compute Q, K, V projections -> 2. Scaled dot-product QKᵀ / √(dₖ) -> 3. Softmax weights applied to V -> 4. Multi-head projection.",
+      sample_answer: "\"Self-attention computes dynamic contextual relationships between all tokens: each token is projected into Query, Key, and Value vectors. Attention scores are calculated as softmax(QKᵀ / √(dₖ)) and multiplied by V. The scaling factor √(dₖ) prevents dot products from growing excessively large and pushing Softmax into saturated low-gradient regions.\"",
+      pitfalls: "Forgetting the scaling factor √(dₖ) or confusing self-attention with recurrent loops.",
     },
     {
       question: "What is Data Drift vs Concept Drift, and how do you detect and monitor models in production?",
       category: "technical",
-      star_hint: "Contrast $P(X)$ feature distribution shifts (Data Drift) with $P(Y|X)$ relationship shifts (Concept Drift), and KS-tests / PSI.",
+      star_hint: "Contrast P(X) feature distribution shifts (Data Drift) with P(Y|X) relationship shifts (Concept Drift), and KS-tests / PSI.",
       strategy: "1. Data Drift: input distributions change -> 2. Concept Drift: input-to-label mapping changes -> 3. KS-test / PSI monitoring.",
-      sample_answer: "\"Data Drift occurs when input feature distributions $P(X)$ shift over time (e.g. user demographics change). Concept Drift occurs when the underlying relationship between inputs and outputs $P(Y|X)$ changes (e.g. consumer spending behavior changes post-pandemic). I detect drift using Population Stability Index (PSI) and Kolmogorov-Smirnov tests on production feature streams.\"",
+      sample_answer: "\"Data Drift occurs when input feature distributions P(X) shift over time (e.g. user demographics change). Concept Drift occurs when the underlying relationship between inputs and outputs P(Y|X) changes (e.g. consumer spending behavior changes post-pandemic). I detect drift using Population Stability Index (PSI) and Kolmogorov-Smirnov tests on production feature streams.\"",
       pitfalls: "Assuming a trained model maintains its offline accuracy indefinitely without telemetry monitoring.",
     },
     {
@@ -933,7 +933,7 @@ export const DATA_SCIENCE_QUESTIONS: Record<string, InterviewQuestion[]> = {
       category: "technical",
       star_hint: "Compare labeled training data, clustering/dimensionality reduction, pseudo-labeling, and reward-based agent exploration.",
       strategy: "Define each paradigm with concrete real-world applications.",
-      sample_answer: "\"Supervised learning trains on labeled pairs $(X, y)$ for classification and regression. Unsupervised learning discovers hidden patterns in unlabeled data $X$ via clustering (K-Means) and dimensionality reduction (PCA). Semi-supervised uses small labeled data with large unlabeled corpora. Reinforcement learning trains autonomous agents to maximize cumulative rewards via environment interaction.\"",
+      sample_answer: "\"Supervised learning trains on labeled pairs (X, y) for classification and regression. Unsupervised learning discovers hidden patterns in unlabeled data X via clustering (K-Means) and dimensionality reduction (PCA). Semi-supervised uses small labeled data with large unlabeled corpora. Reinforcement learning trains autonomous agents to maximize cumulative rewards via environment interaction.\"",
       pitfalls: "Using supervised classification algorithms for unlabeled clustering tasks.",
     },
     {
@@ -987,9 +987,9 @@ export const DATA_SCIENCE_QUESTIONS: Record<string, InterviewQuestion[]> = {
     {
       question: "What is A/B Testing, and how do you calculate sample size and statistical significance?",
       category: "technical",
-      star_hint: "Discuss Null Hypothesis ($H_0$), p-value ($<0.05$), statistical power ($1-\beta = 80\%$), minimum detectable effect (MDE), and Type I/II errors.",
+      star_hint: "Discuss Null Hypothesis (H₀), p-value (<0.05), statistical power (1 − β = 80%), minimum detectable effect (MDE), and Type I/II errors.",
       strategy: "1. Formulate Null & Alternative hypotheses -> 2. Calculate sample size based on MDE and power -> 3. Two-sample t-test / Z-test.",
-      sample_answer: "\"A/B testing evaluates product interventions against a randomized control group. Prior to the experiment, I calculate required sample size using baseline conversion, Minimum Detectable Effect (MDE), significance level ($\alpha = 0.05$), and statistical power ($1-\beta = 0.80$). Results are evaluated using two-sample hypothesis tests to verify statistical significance.\"",
+      sample_answer: "\"A/B testing evaluates product interventions against a randomized control group. Prior to the experiment, I calculate required sample size using baseline conversion, Minimum Detectable Effect (MDE), significance level (α = 0.05), and statistical power (1 − β = 0.80). Results are evaluated using two-sample hypothesis tests to verify statistical significance.\"",
       pitfalls: "Stopping an A/B test early as soon as the p-value dips below 0.05 without reaching required sample size (p-hacking).",
     },
     {

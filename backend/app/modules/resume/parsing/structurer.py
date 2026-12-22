@@ -568,9 +568,11 @@ def parse_experience_section(lines: list[str]) -> list[Any]:
 
         # 3. Delimited line with Role, Company, Date, Location
         # E.g. 'Senior Java Developer | Jan 2021 - Present', 'Senior Backend Engineer at CloudScale Technologies (2022 - Present) - Bangalore', 'TechCorp — Lead AI Engineer (2022 - Present)'
-        has_delimiter = any(d in clean for d in [" at ", " - ", " — ", " – ", " | ", "|", " —", " –"]) or ("," in clean and (has_date or any(w in ROLE_KEYWORDS for w in words)))
+        # Ignore separators inside date ranges and numeric job levels.
+        clean_nodate = _DATE_RANGE_RE.sub("", clean).strip(" ()–-—|")
+        header = re.sub(r"\s+[-–—]\s+\d{1,2}$", "", clean_nodate)
+        has_delimiter = any(d in header for d in (" at ", " - ", "|", " —", " –", ","))
         if not has_bullet and has_delimiter and (any(w in ROLE_KEYWORDS for w in words) or has_date):
-            clean_nodate = _DATE_RANGE_RE.sub("", clean).strip(" ()–-—|")
             
             role_cand = ""
             comp_cand = ""
@@ -1137,6 +1139,13 @@ _GPA_RE = re.compile(
 _MINOR_RE = re.compile(r"\b(?:minor|specialization|concentration|focus)\s*:\s*([^|\n,]+)", re.IGNORECASE)
 
 
+def _has_institution(text: str) -> bool:
+    # Qualification names can contain "University" or "School".
+    for pattern in DEGREE_PATTERNS:
+        text = pattern.sub(" ", text)
+    return bool(_INSTITUTION_RE.search(text))
+
+
 def parse_education_section(lines: list[str]) -> list[Any]:
     from app.modules.resume.models import EducationEntity
 
@@ -1157,8 +1166,8 @@ def parse_education_section(lines: list[str]) -> list[Any]:
 
         if current_entry_lines:
             prev_text = " ".join(current_entry_lines)
-            has_inst = bool(_INSTITUTION_RE.search(prev_text))
-            is_new_inst = bool(_INSTITUTION_RE.search(clean_line))
+            has_inst = _has_institution(prev_text)
+            is_new_inst = _has_institution(clean_line)
             has_deg = any(p.search(prev_text) for p in DEGREE_PATTERNS)
             is_new_degree = any(p.search(clean_line) for p in DEGREE_PATTERNS)
 
@@ -1197,20 +1206,25 @@ def parse_education_section(lines: list[str]) -> list[Any]:
             clean_text = _DATE_RANGE_RE.sub("", clean_text)
             clean_text = _DATE_SINGLE_RE.sub("", clean_text)
             clean_text = _MINOR_RE.sub("", clean_text)
+            clean_text = re.sub(r"\(\s*\)", "", clean_text)
             clean_text = re.sub(r"\b(?:graduation|expected|dates?)\s*:\s*", "", clean_text, flags=re.IGNORECASE)
             clean_text = clean_text.strip(" *#=_~|•-–—\t\r\n,")
 
             if not clean_text:
                 continue
 
-            if _is_location_text(clean_text) and not loc_cand:
+            is_inst = _has_institution(clean_text)
+            is_deg = any(p.search(clean_text) for p in DEGREE_PATTERNS)
+            if is_inst and not is_deg:
+                # Preserve commas in names such as University of California, Berkeley.
+                parts = re.split(r"\s+[–—-]\s+|\s*\|\s*", clean_text, maxsplit=1)
+                if len(parts) == 2 and _is_location_text(parts[1]):
+                    clean_text, loc_cand = parts
+            elif not is_deg and not loc_cand and _is_location_text(clean_text):
                 loc_cand = clean_text
                 continue
 
-            is_inst = bool(_INSTITUTION_RE.search(clean_text))
-            is_deg = any(p.search(clean_text) for p in DEGREE_PATTERNS)
-
-            if any(p.search(clean_text) for p in DEGREE_PATTERNS):
+            if is_deg:
                 segments = [p.strip(" *#=_~|•-–—\t\r\n,()") for p in re.split(r"[,|–—]", clean_text) if p.strip(" *#=_~|•-–—\t\r\n,()")]
                 if len(segments) >= 2:
                     for seg in segments:
@@ -1227,8 +1241,6 @@ def parse_education_section(lines: list[str]) -> list[Any]:
                     degree_cand = clean_text
             elif is_inst and not inst_cand:
                 inst_cand = clean_text
-            elif is_deg and not degree_cand:
-                degree_cand = clean_text
             elif not inst_cand:
                 inst_cand = clean_text
             elif not degree_cand:

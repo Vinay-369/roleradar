@@ -30,13 +30,30 @@ def test_sentence_transformer_semantic_similarity():
     assert sim_unrelated < 0.35
 
 
-def test_embedding_factory_returns_sentence_transformer_by_default():
+def test_embedding_factory_selects_sentence_transformer(monkeypatch):
+    from app.core.embeddings import factory
+
+    # The semantic similarity test above exercises real model loading.
+    monkeypatch.setattr(factory, "_cached_sentence_provider", None)
+    monkeypatch.setattr(SentenceTransformerEmbeddingProvider, "__init__", lambda self, model: None)
     settings = Settings(EMBEDDING_PROVIDER="sentence_transformer")
-    try:
-        provider = build_embedding_provider(settings)
-    except Exception as exc:
-        pytest.skip(f"SentenceTransformer not available offline: {exc}")
+    provider = build_embedding_provider(settings)
     assert isinstance(provider, SentenceTransformerEmbeddingProvider)
+    assert build_embedding_provider(settings) is provider
+
+
+def test_embedding_factory_falls_back_when_model_is_unavailable(monkeypatch):
+    from app.core.embeddings import factory
+    from app.core.embeddings.tfidf_provider import TfidfEmbeddingProvider
+
+    def unavailable(self, model):
+        raise RuntimeError("Model unavailable offline")
+
+    monkeypatch.setattr(factory, "_cached_sentence_provider", None)
+    monkeypatch.setattr(SentenceTransformerEmbeddingProvider, "__init__", unavailable)
+    settings = Settings(EMBEDDING_PROVIDER="sentence_transformer")
+    assert isinstance(build_embedding_provider(settings), TfidfEmbeddingProvider)
+    assert factory._cached_sentence_provider is None
 
 
 def test_spacy_skill_extraction_canonical_and_niche():

@@ -117,7 +117,7 @@ def test_03_experienced_professional():
     Software Engineer with 4+ years of experience building scalable backend services in Go and AWS.
 
     EXPERIENCE
-    Backend Engineer at Apex Systems (2021 - Present)
+    Backend Engineer at Apex Systems (2021 - 2023)
     • Designed asynchronous event pipeline in Go handling 120k messages/sec.
     • Migrated monolithic authentication service to gRPC microservices.
 

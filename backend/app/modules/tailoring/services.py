@@ -560,6 +560,17 @@ def _merge_structured_tailoring(
     return merged
 
 
+def _skill_in_source(skill: str, source: str) -> bool:
+    skill = skill.strip().casefold()
+    if not skill:
+        return False
+    # Require a complete skill name, including punctuation in C++ and C#.
+    return any(
+        re.search(r"(?<![\w+#])" + re.escape(name) + r"(?![\w+#])", source, re.I)
+        for name in {skill, _canonicalize_skill(skill)} if name
+    )
+
+
 def approved_preview_change_ids(
     master_parsed: dict,
     changes: list[dict],
@@ -580,6 +591,12 @@ def approved_preview_change_ids(
         section = (change.get("section") or "").upper()
         original = str(change.get("original", ""))
         proposed = str(change.get("proposed", ""))
+        if section == "SKILLS" and change.get("change_type") == ChangeType.KEYWORD_INJECTION.value:
+            if _skill_in_source(proposed, source_text):
+                allowed_ids.add(change_id)
+            else:
+                excluded_ids.append(change_id)
+            continue
         if change.get("change_type") == ChangeType.SKILL_REORDER.value:
             source_text_folded = source_text.casefold()
             source_skills = {
@@ -800,14 +817,9 @@ async def generate_tailoring(
             if not sk_clean:
                 continue
 
-            sk_lower = sk_clean.lower()
-            sk_canon = _canonicalize_skill(sk_clean)
             # Only resume content is trusted for grounding. The model's
             # source_evidence is retained for review but cannot verify itself.
-            is_grounded = (
-                sk_lower in all_master_text or
-                sk_canon in all_master_text
-            )
+            is_grounded = _skill_in_source(sk_clean, master_raw_text or all_master_text)
 
             status = ChangeStatus.PENDING.value if is_grounded else ChangeStatus.NEEDS_USER_INPUT.value
             fab_warning = None if is_grounded else (

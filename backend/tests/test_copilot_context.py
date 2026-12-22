@@ -11,6 +11,17 @@ from app.modules.profile.schemas import AutoApplySettings, CandidateCategory, On
 from app.modules.resume import repositories as resume_repo
 
 
+@pytest.mark.asyncio
+async def test_mock_copilot_returns_plain_text_for_resume_questions():
+    from app.core.ai_service.service import AIService
+    from app.modules.chatbot.context import CopilotContext
+
+    service = AIService(Settings(AI_PROVIDER="mock", JWT_SECRET="test-secret"))
+    reply = await service.chat(CopilotContext(user_id="demo"), "Which skills are in my resume?")
+    assert "Demo mode" in reply
+    assert not reply.startswith(("{", "["))
+
+
 @pytest.fixture
 def db():
     client = AsyncMongoMockClient()

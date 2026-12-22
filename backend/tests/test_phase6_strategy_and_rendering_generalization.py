@@ -96,7 +96,7 @@ B.S. Computer Science (2019 - 2023)
 State University
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db,
         user_id=user_id,
         version=1,
@@ -127,6 +127,8 @@ State University
         job["title"],
         job["company"],
         changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
         parsed=profile.to_parsed_dict(),
         resume_strategy=strat.model_dump(mode="json"),
     )
@@ -197,7 +199,7 @@ CERTIFICATIONS
 • Certified Kubernetes Administrator (CKA)
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db,
         user_id=user_id,
         version=1,
@@ -228,6 +230,8 @@ CERTIFICATIONS
         job["title"],
         job["company"],
         changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
         parsed=profile.to_parsed_dict(),
         resume_strategy=strat.model_dump(mode="json"),
     )
@@ -264,13 +268,17 @@ Developer at WebCo (2022 - Present)
 • Built Python backend services with Docker.
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db, user_id=user_id, version=1, file_name="john.pdf", file_type="pdf",
         raw_text=candidate_text, parsed=profile.to_parsed_dict(),
         parseability=DEFAULT_PARSEABILITY, recruiter_impact=DEFAULT_RECRUITER_IMPACT,
     )
     job = await create_custom_job(db, company="AppCo", title="Python Dev", jd_text="Python Dev", user_id=user_id)
-    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[], parsed=profile.to_parsed_dict())
+    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
+        parsed=profile.to_parsed_dict(),
+    )
     v_id = str(version["_id"]) if "_id" in version else str(version["id"])
 
     # User edit: Rephrase with verified skills
@@ -304,13 +312,17 @@ Developer at WebCo (2022 - Present)
 • Built Python backend services.
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db, user_id=user_id, version=1, file_name="john.pdf", file_type="pdf",
         raw_text=candidate_text, parsed=profile.to_parsed_dict(),
         parseability=DEFAULT_PARSEABILITY, recruiter_impact=DEFAULT_RECRUITER_IMPACT,
     )
     job = await create_custom_job(db, company="AppCo", title="DevOps", jd_text="Kubernetes Dev", user_id=user_id)
-    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[], parsed=profile.to_parsed_dict())
+    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
+        parsed=profile.to_parsed_dict(),
+    )
     v_id = str(version["_id"]) if "_id" in version else str(version["id"])
 
     # User injects Kubernetes
@@ -341,13 +353,17 @@ Developer at WebCo (2022 - Present)
 • Optimized database queries, increasing performance by 20%.
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db, user_id=user_id, version=1, file_name="john.pdf", file_type="pdf",
         raw_text=candidate_text, parsed=profile.to_parsed_dict(),
         parseability=DEFAULT_PARSEABILITY, recruiter_impact=DEFAULT_RECRUITER_IMPACT,
     )
     job = await create_custom_job(db, company="AppCo", title="Dev", jd_text="Dev", user_id=user_id)
-    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[], parsed=profile.to_parsed_dict())
+    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
+        parsed=profile.to_parsed_dict(),
+    )
     v_id = str(version["_id"]) if "_id" in version else str(version["id"])
 
     # User inflates metric
@@ -378,13 +394,17 @@ Developer at WebCo (2022 - Present)
 • Contributed to a 4-person development team building web services.
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db, user_id=user_id, version=1, file_name="john.pdf", file_type="pdf",
         raw_text=candidate_text, parsed=profile.to_parsed_dict(),
         parseability=DEFAULT_PARSEABILITY, recruiter_impact=DEFAULT_RECRUITER_IMPACT,
     )
     job = await create_custom_job(db, company="AppCo", title="Lead", jd_text="Lead", user_id=user_id)
-    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[], parsed=profile.to_parsed_dict())
+    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
+        parsed=profile.to_parsed_dict(),
+    )
     v_id = str(version["_id"]) if "_id" in version else str(version["id"])
 
     # User claims unearned leadership
@@ -417,13 +437,17 @@ Developer at WebCo (2022 - Present)
 • Built Python reporting tools.
 """
     profile = extract_candidate_profile(candidate_text)
-    await resume_repo.create_master_resume(
+    master = await resume_repo.create_master_resume(
         db, user_id=user_id, version=1, file_name="john.pdf", file_type="pdf",
         raw_text=candidate_text, parsed=profile.to_parsed_dict(),
         parseability=DEFAULT_PARSEABILITY, recruiter_impact=DEFAULT_RECRUITER_IMPACT,
     )
     job = await create_custom_job(db, company="AppCo", title="Dev", jd_text="Dev", user_id=user_id)
-    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[], parsed=profile.to_parsed_dict())
+    version = await tailoring_repo.create_version(db, user_id, job["id"], job["title"], job["company"], changes=[],
+        master_resume_id=str(master["_id"]),
+        master_resume_version=master["version"],
+        parsed=profile.to_parsed_dict(),
+    )
     v_id = str(version["_id"]) if "_id" in version else str(version["id"])
 
     # User edits contact info

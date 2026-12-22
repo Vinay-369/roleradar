@@ -42,7 +42,7 @@ def settings():
 
 
 @pytest.mark.asyncio
-async def test_wholesale_structured_tailoring_pipeline_e2e(db, settings):
+async def test_wholesale_structured_tailoring_pipeline_e2e(db, settings, monkeypatch):
     user, _ = await auth_services.register_user(db, settings, "vinay_test@example.com", "supersecret1", "Vinay", None)
     user_id = str(user["_id"])
 
@@ -108,6 +108,22 @@ async def test_wholesale_structured_tailoring_pipeline_e2e(db, settings):
     job = jobs[0]
 
     ai_service = AIService(settings)
+
+    # KEEP decisions are intentionally hidden from the review queue. Exercise
+    # the compact response parser with real edits to each source bullet.
+    async def rewrite_bullets(system_prompt, user_prompt, json_mode=False):
+        return json.dumps({
+            "experience_rewrites": [
+                {"bullet_index": 0, "proposed": "Architected a REST API backend serving 50k daily requests with 99.9% uptime"},
+                {"bullet_index": 1, "proposed": "Built an async batch processor that reduced background job queue time by 40%"},
+            ],
+            "project_rewrites": [
+                {"bullet_index": 0, "proposed": "Engineered the RoleRadar AI Job Search Platform with Python, FastAPI, and MongoDB."},
+                {"bullet_index": 1, "proposed": "Implemented real-time ATS match scoring using spaCy and vector embeddings."},
+            ],
+        })
+
+    monkeypatch.setattr(ai_service._provider, "complete", rewrite_bullets)
 
     # 1. Generate Wholesale Structured Tailoring
     version = await tailoring_services.generate_tailoring(

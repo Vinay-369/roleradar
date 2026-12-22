@@ -133,7 +133,9 @@ async def get_or_compute_matches(
     2. Only runs compute_match() on uncached / newly fetched jobs.
     3. Persists new matches to Collections.JOB_MATCHES.
     """
-    if not jobs or not resume or not profile:
+    # An empty profile is valid before onboarding. The candidate fields below
+    # already default to the same preferences as the single-job match route.
+    if not jobs or not resume or profile is None:
         return []
 
     resume_version = resume.get("version", 1)
