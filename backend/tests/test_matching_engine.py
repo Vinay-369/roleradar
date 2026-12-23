@@ -6,6 +6,19 @@ from app.modules.matching.engine import compute_match
 embedder = TfidfEmbeddingProvider()
 
 
+def test_duplicate_aliases_cannot_change_ranking():
+    candidate = make_candidate(skills=["Postgres"])
+    def score(skills):
+        return compute_match(candidate, make_job(skills_required=skills), embedder)
+
+    base = score(["PostgreSQL", "Docker"])
+    repeated = score(["PostgreSQL", "postgres", " ", "Docker"])
+    assert base.skill_score == repeated.skill_score == 50
+    assert repeated.skill_match.matched == ["PostgreSQL"]
+    assert score(["Docker"]).overall_score < base.overall_score == repeated.overall_score < score(["Postgres"]).overall_score
+    assert score([" "]).skill_score is None
+
+
 def make_candidate(**overrides):
     base = {
         "skills": ["Python", "FastAPI", "MongoDB", "Docker"],

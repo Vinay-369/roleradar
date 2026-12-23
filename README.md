@@ -99,13 +99,16 @@ Run these from their respective directories:
 cd backend
 pytest
 
-# Frontend production build and lint
+# Frontend component tests, production build and lint
 cd ../frontend
+npm test
 npm run build
 npm run lint
 ```
 
 `npm run build` runs the TypeScript project build before creating the Vite bundle. When `frontend/dist` exists, FastAPI can serve the built single-page application as well as the API.
+
+The frontend tests use Vitest and jsdom. They check mobile menu focus, keyboard dismissal, desktop resizing and PDF preview request cleanup.
 
 ## Configuration
 
@@ -119,6 +122,8 @@ Backend settings are read from environment variables and `.env`; see [`backend/.
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local Ollama endpoint and model |
 | `LMSTUDIO_BASE_URL`, `LMSTUDIO_MODEL` | Local LM Studio endpoint and model |
 | `CLOUD_FALLBACK_PROVIDER`, `CLOUD_FALLBACK_API_KEY`, `CLOUD_FALLBACK_MODEL` | Cloud provider configuration |
+| `COPILOT_GEMINI_FALLBACK_SECONDS` | Optional local wait before Copilot calls Gemini. Leave unset for local-only chat with Ollama or LM Studio. |
+| `COPILOT_REQUEST_TIMEOUT_SECONDS` | Overall chat time limit, including any backup attempt. Defaults to 45 seconds. |
 | `JOB_SOURCE_MODE` and provider settings | Job feed behavior and configured sources |
 | `PUBLIC_AGGREGATORS_ENABLED` | Enables the scheduled live fallback lane for fresher/internship coverage |
 | `REMOTIVE_ENABLED`, `ARBEITNOW_ENABLED` | Zero-auth public remote job sources |
@@ -126,6 +131,16 @@ Backend settings are read from environment variables and `.env`; see [`backend/.
 | `UPLOAD_DIR`, `GENERATED_DIR`, `MAX_UPLOAD_MB` | Resume file storage and upload limit |
 
 Keep real credentials in your local environment file or deployment secret store. Do not commit them to version control.
+
+API workers sharing a MongoDB database coordinate scheduled job refreshes through a single record in `job_schedules`. Restarting a worker within the refresh interval does not trigger another scheduled run. If the owner stops mid-refresh, the next worker can claim the run once the interval and lease have expired. The lease lasts for the configured refresh timeout plus 30 seconds. This coordination applies only to scheduled refreshes.
+
+### Gemini and Career Copilot
+
+With `AI_PROVIDER=cloud_fallback` and `CLOUD_FALLBACK_PROVIDER=gemini`, RoleRadar sends AI requests directly to Gemini, including resume tailoring. The word `fallback` in this setting does not add a local attempt.
+
+For local-first Copilot, choose `AI_PROVIDER=ollama` or `AI_PROVIDER=lmstudio`, configure the Gemini key and model, and set `COPILOT_GEMINI_FALLBACK_SECONDS=5`. A local connection failure or an empty reply triggers Gemini immediately. A slow reply triggers it after five seconds. Both attempts share the overall Copilot timeout. Tailoring and interview generation stay with the local provider.
+
+**Data sharing.** Backup requests send the Copilot prompt to Gemini, including candidate context, recent conversation history and any extracted attachment text. Leave the backup setting unset to keep those requests local. Restart the backend after editing the environment.
 
 For fresher and internship coverage, enable `PUBLIC_AGGREGATORS_ENABLED=true`. RoleRadar refreshes these sources out of band, stores the listing timestamp and source URL, and only uses them as a clearly disclosed fallback when no verified direct employer ATS listing is available. This keeps the normal feed fast while providing additional genuine live opportunities.
 
@@ -156,3 +171,17 @@ docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 Set `JWT_SECRET`, `MONGO_INITDB_ROOT_PASSWORD`, and `CORS_ORIGINS` in a deployment secret store or an untracked `.env` file first. The image serves the compiled SPA and API together; terminate TLS and configure the public hostname at the reverse proxy or managed load balancer.
+
+For direct Gemini access, supply `CLOUD_FALLBACK_API_KEY` to Docker Compose through the deployment environment and add the optional overlay. Compose mounts the key under `/run/secrets` for the app. This selects Gemini for all AI features. The default production Compose file still selects Ollama.
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.gemini.yml up -d --build
+```
+
+To verify the release locally, run the following from the repository root with Docker Compose supporting `!reset`. The test uses a temporary internal network, publishes no ports, and removes its own containers and volumes afterward. It verifies the Gemini secret mount with a synthetic key and makes no live AI requests.
+
+```sh
+docker build -t roleradar:smoke .
+docker pull mongo:7
+python backend/scripts/smoke_production_compose.py
+```

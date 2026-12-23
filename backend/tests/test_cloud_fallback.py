@@ -31,6 +31,7 @@ async def test_gemini_fallback_call_structure(monkeypatch):
         async def post(self, url, json=None, headers=None):
             captured_request["url"] = url
             captured_request["json"] = json
+            captured_request["headers"] = headers
 
             class MockResponse:
                 status_code = 200
@@ -61,7 +62,8 @@ async def test_gemini_fallback_call_structure(monkeypatch):
     provider = CloudFallbackProvider(settings)
     result = await provider.complete("System prompt", "User prompt", json_mode=True)
 
-    assert "key=test_gemini_key" in captured_request["url"]
+    assert "test_gemini_key" not in captured_request["url"]
+    assert captured_request["headers"]["x-goog-api-key"] == "test_gemini_key"
     assert captured_request["json"]["generationConfig"]["response_mime_type"] == "application/json"
     assert "Gemini response text" in result
 

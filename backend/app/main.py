@@ -91,6 +91,9 @@ def create_app() -> FastAPI:
         )
         request.state.request_id = request_id
         response = await call_next(request)
+        if request.url.path.startswith(f"{settings.API_PREFIX}/"):
+            # API responses can include tokens, resumes and private job data.
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
@@ -109,7 +112,7 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=500,
             content={"detail": "An unexpected server error occurred.", "request_id": request_id},
-            headers={"X-Request-ID": request_id},
+            headers={"X-Request-ID": request_id, "Cache-Control": "no-store"},
         )
 
     async def database_status() -> str:

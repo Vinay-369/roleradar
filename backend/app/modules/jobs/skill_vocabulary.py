@@ -108,7 +108,7 @@ KNOWN_SKILLS: list[str] = [
     "Responsive Web Design", "DOM Manipulation", "Micro Frontends",
 
     # Backend & Frameworks
-    "Node.js", "Express", "FastAPI", "Django", "Flask", "Spring Boot", "ASP.NET Core", ".NET Core",
+    "Node.js", "Express", "FastAPI", "Django", "Flask", "Spring Boot", "ASP.NET Core", ".NET Core", ".NET",
     "Ruby on Rails", "Laravel", "NestJS", "Gin", "Echo", "Actix Web", "Axum", "Rocket", "Ktor",
     "Phoenix", "Fastify", "Koa", "Celery", "Gunicorn", "Uvicorn",
 
@@ -121,6 +121,9 @@ KNOWN_SKILLS: list[str] = [
     "PostgreSQL", "MySQL", "SQLite", "Oracle Database", "Microsoft SQL Server", "MongoDB", "DynamoDB",
     "Cassandra", "Couchbase", "Redis", "Memcached", "Elasticsearch", "OpenSearch", "Neo4j", "CouchDB",
     "Supabase", "Firebase Realtime Database", "Firestore", "DuckDB", "ClickHouse", "CockroachDB", "NoSQL",
+
+    # Reporting and graphic design
+    "Excel", "Tableau", "Photoshop", "Illustrator",
 
     # Data Engineering & Streaming
     "Kafka", "Apache Kafka", "RabbitMQ", "Spark", "Apache Spark", "Flink", "Apache Flink", "Airflow", "Apache Airflow", "dbt", "Apache Beam",
@@ -225,6 +228,12 @@ def extract_skills_from_text(text: str) -> list[str]:
         span_lower = span_text.lower()
 
         # Disambiguate polysemous common English words from technical frameworks
+        if span_lower == "excel" and re.match(
+            r"\s+(?:at|in|as|under|when)\b", clean_input[span.end_char:], re.IGNORECASE
+        ) and not re.search(
+            r"\b(?:ms|microsoft|using|use|used|with|in|of)\s+$", clean_input[:span.start_char], re.IGNORECASE
+        ):
+            continue
         if span_lower == "spark":
             char_start = span.start_char
             char_end = span.end_char

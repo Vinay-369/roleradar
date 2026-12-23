@@ -8,6 +8,16 @@ from app.core.ai_service.providers.cloud_fallback_provider import CloudFallbackP
 from app.core.ai_service.providers.mock_provider import MockAIProvider
 
 
+def build_copilot_backup(settings: Settings) -> AIProvider | None:
+    if (
+        settings.AI_PROVIDER in ("ollama", "lmstudio")
+        and settings.COPILOT_GEMINI_FALLBACK_SECONDS is not None
+        and (settings.CLOUD_FALLBACK_PROVIDER or "").lower() == "gemini"
+    ):
+        return CloudFallbackProvider(settings)
+    return None
+
+
 def build_provider(settings: Settings) -> AIProvider:
     """
     Single switch point for runtime AI provider selection.

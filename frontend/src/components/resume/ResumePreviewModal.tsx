@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
   Eye,
@@ -62,10 +62,10 @@ export function ResumePreviewModal({
   }, [initialTemplate]);
 
   const open = isOpen !== undefined ? isOpen : internalOpen;
-  const setOpen = (val: boolean) => {
+  const setOpen = useCallback((val: boolean) => {
     setInternalOpen(val);
     if (!val && onClose) onClose();
-  };
+  }, [onClose]);
 
   // Lock background scroll when modal is open so screen stays locked to viewer
   useEffect(() => {
@@ -92,54 +92,57 @@ export function ResumePreviewModal({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, isMaximized]);
+  }, [open, isMaximized, setOpen]);
 
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (open && versionId) {
-      loadPdf(template);
-    }
-    return () => {
-      if (pdfUrl) {
-        window.URL.revokeObjectURL(pdfUrl);
-      }
-    };
-  }, [open, versionId, template]);
+    if (!open || !versionId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let url: string | undefined;
 
-  const loadPdf = async (selectedTpl: string) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const token = localStorage.getItem("roleradar_token") || sessionStorage.getItem("roleradar_token");
-      const res = await fetch(`/api/tailoring/${versionId}/preview/pdf?template=${selectedTpl}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.detail || `Failed to generate preview (${res.status} ${res.statusText})`);
+    async function loadPdf() {
+      setPdfUrl(null);
+      setIsLoading(true);
+      setError(null);
+      setIsFinalizedPreview(null);
+      setExcludedChangeIds([]);
+      try {
+        const token = localStorage.getItem("roleradar_token") || sessionStorage.getItem("roleradar_token");
+        const res = await fetch(`/api/tailoring/${versionId}/preview/pdf?template=${encodeURIComponent(template)}`, {
+          signal,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error(body?.detail || `Failed to generate preview (${res.status} ${res.statusText})`);
+        }
+        const blob = await res.blob();
+        if (signal.aborted) return;
+        setIsFinalizedPreview(res.headers.get("X-Resume-Finalized") === "true");
+        setExcludedChangeIds(
+          (res.headers.get("X-Resume-Excluded-Changes") || "")
+            .split(",")
+            .map((changeId) => changeId.trim())
+            .filter(Boolean),
+        );
+        url = URL.createObjectURL(blob);
+        setPdfUrl(url);
+        setIframeKey((prev) => prev + 1);
+        if (viewerContainerRef.current) viewerContainerRef.current.scrollTop = 0;
+      } catch (err) {
+        if (!signal.aborted) setError(err instanceof Error ? err.message : "Could not load resume PDF preview.");
+      } finally {
+        if (!signal.aborted) setIsLoading(false);
       }
-      setIsFinalizedPreview(res.headers.get("X-Resume-Finalized") === "true");
-      setExcludedChangeIds(
-        (res.headers.get("X-Resume-Excluded-Changes") || "")
-          .split(",")
-          .map((changeId) => changeId.trim())
-          .filter(Boolean),
-      );
-      const blob = await res.blob();
-      if (pdfUrl) {
-        window.URL.revokeObjectURL(pdfUrl);
-      }
-      const url = window.URL.createObjectURL(blob);
-      setPdfUrl(url);
-      setIframeKey((prev) => prev + 1);
-      if (viewerContainerRef.current) {
-        viewerContainerRef.current.scrollTop = 0;
-      }
-    } catch (err: any) {
-      setError(err.message || "Could not load resume PDF preview.");
-    } finally {
-      setIsLoading(false);
     }
-  };
+
+    void loadPdf();
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [open, versionId, template, retry]);
 
   const handleDownload = () => {
     if (!pdfUrl) return;
@@ -370,7 +373,7 @@ export function ResumePreviewModal({
               <p className="text-xs text-ink-500 mt-1 mb-3">{error}</p>
               <button
                 type="button"
-                onClick={() => loadPdf(template)}
+                onClick={() => setRetry((value) => value + 1)}
                 className="px-3.5 py-1.5 rounded-lg bg-ink-950 text-white text-xs font-semibold"
               >
                 Retry Render

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.core.ai_service.service import AIService
+from app.core.ai_service.service import AIService, GeminiBackupReply, ProviderNotice
 from app.modules.chatbot import repositories as repo
 from app.modules.chatbot.context import build_copilot_context
 from app.modules.chatbot.schemas import AttachmentPayload
@@ -63,8 +63,9 @@ async def handle_chat_message(
     attachment_filename = attachment.filename if attachment else None
     is_resume_attachment = attachment.is_resume if attachment else False
 
+    timeout_seconds = max(5, int(getattr(ai_service._settings, "COPILOT_REQUEST_TIMEOUT_SECONDS", 45)))
+    grounded = not context.missing_context_notes
     try:
-        timeout_seconds = getattr(ai_service._settings, "COPILOT_REQUEST_TIMEOUT_SECONDS", 45)
         reply = await asyncio.wait_for(
             ai_service.chat(
                 context=context,
@@ -74,16 +75,18 @@ async def handle_chat_message(
                 attachment_filename=attachment_filename,
                 is_resume_attachment=is_resume_attachment,
             ),
-            timeout=max(5, int(timeout_seconds)),
+            timeout=timeout_seconds,
         )
     except asyncio.TimeoutError:
+        grounded = False
         reply = (
-            "### Local AI Connection Notice\n\n"
-            "Career Copilot did not receive a response before the 45-second limit. "
-            "Please make sure your configured AI provider is running, then try again."
+            "### AI Connection Notice\n\n"
+            f"Career Copilot did not receive a response before the {timeout_seconds}-second limit. "
+            "The model may still be loading. Please try again."
         )
-    grounded = len(context.missing_context_notes) == 0
 
+    if isinstance(reply, ProviderNotice):
+        grounded = False
     resume_suggestion = None
     if is_resume_attachment:
         resume_suggestion = (
@@ -103,6 +106,7 @@ async def handle_chat_message(
     assistant_msg_dict: dict = {
         "role": "assistant",
         "text": reply,
+        "is_fallback": isinstance(reply, GeminiBackupReply),
         "grounded": grounded,
         "created_at": now_iso,
     }

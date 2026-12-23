@@ -428,6 +428,28 @@ def test_scheduled_refresh_requires_an_enabled_configured_official_board():
 
 
 @pytest.mark.asyncio
+async def test_scheduled_workers_share_one_run_and_recover_expired_lease(db, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    settings = Settings(_env_file=None)
+    refresh = AsyncMock(return_value={"status": "success"})
+    monkeypatch.setattr(jobs_services, "refresh_live_jobs", refresh)
+    await asyncio.gather(*(jobs_services._run_due_refresh(db, settings, 600) for _ in range(2)))
+    refresh.assert_awaited_once()
+
+    schedules = db[jobs_services.Collections.JOB_SCHEDULES]
+    now = datetime.now(timezone.utc)
+    await schedules.update_one({}, {"$set": {
+        "started_at": now - timedelta(hours=1), "lease_until": now + timedelta(minutes=1),
+    }})
+    await jobs_services._run_due_refresh(db, settings, 600)
+    refresh.assert_awaited_once()
+    await schedules.update_one({}, {"$set": {"lease_until": now - timedelta(seconds=1)}})
+    await jobs_services._run_due_refresh(db, settings, 600)
+    assert refresh.await_count == 2
+
+
+@pytest.mark.asyncio
 async def test_scheduled_refresh_runs_immediately_then_repeats_until_cancelled(db, monkeypatch):
     settings = Settings(
         JOB_SOURCE_MODE="direct_ats",

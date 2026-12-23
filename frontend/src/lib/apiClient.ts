@@ -26,6 +26,9 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+// Allow the server's default 300-second AI budget plus response overhead.
+export const aiRequestOptions = { timeout: 315_000 };
+
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
   timeout: 30_000,

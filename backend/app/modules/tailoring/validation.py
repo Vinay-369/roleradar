@@ -69,7 +69,12 @@ PROTECTED_SECTION_NAMES = {
 }
 
 _METRIC_CLAIM_RE = re.compile(
-    r"(?:\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\+?\s*%?|\b\d+(?:\.\d+)?\+?\s*(?:%|percent|x|ms|s|secs?|seconds?|mins?|minutes?|hours?|days?|weeks?|months?|years?|yrs?|mos?|users?|requests?|records?|rows?|transactions?|deployments?|regions?))",
+    r"\b(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\+?\s*"
+    r"(?:(?:hourly|daily|weekly|monthly|yearly)\s+)?"
+    r"(?:%|(?:percent|x|ms|s|secs?|seconds?|mins?|minutes?|hours?|days?|weeks?|months?|years?|yrs?|mos?|users?|requests?|records?|rows?|transactions?|deployments?|regions?|staff|engineers?|employees?|developers?|team members?)\b)"
+    r"(?:\s*(?:per\s+|/\s*)(?:second|hour|day|week|month|year)\b)?"
+    r"|[$€£₹]\s*\d+(?:,\d{3})*(?:\.\d+)?(?:[kmbt]\b)?"
+    r"|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\+?",
     re.IGNORECASE,
 )
 
@@ -90,7 +95,7 @@ def extract_technical_terms(text: str) -> set[str]:
     sorted_terms = sorted(ALL_TECH_TERMS, key=lambda x: -len(x))
     for term in sorted_terms:
         # Match whole word boundaries
-        pattern = r"(?:\b|_)" + re.escape(term) + r"(?:\b|_)"
+        pattern = r"(?<![a-z0-9+#])" + re.escape(term) + r"(?![a-z0-9+#])"
         if re.search(pattern, text_lower):
             found.add(_canonicalize_skill(term))
     return found
@@ -136,7 +141,7 @@ def detect_fabricated_claims(
     Deterministic Anti-Fabrication Check:
     Extracts all technical tools and frameworks from `proposed`.
     Every technical claim in `proposed` MUST trace to:
-    (a) The original bullet being replaced (exact, substring, or alias), OR
+    (a) The original bullet being replaced (exact or alias), OR
     (b) The candidate's verified master resume skills.
     
     If a technical tool in `proposed` is absent from BOTH the original bullet AND
@@ -158,14 +163,24 @@ def detect_fabricated_claims(
     ungrounded_terms: list[str] = []
     for tech in proposed_tech:
         # Is it in the original bullet?
-        in_original = tech in original_tech or tech in original.lower()
+        in_original = tech in original_tech
         # Is it in the candidate's master resume skills?
-        in_candidate = tech in verified_tech or any(tech in s.lower() for s in candidate_skills)
+        in_candidate = tech in verified_tech
         
         if not in_original and not in_candidate:
             ungrounded_terms.append(tech)
 
     return sorted(list(set(ungrounded_terms)))
+
+
+def _normalize_metric(metric: str) -> str:
+    value = metric.lower().replace(",", "").replace("+", "")
+    for frequency, period in (("hourly", "hour"), ("daily", "day"), ("weekly", "week"),
+                              ("monthly", "month"), ("yearly", "year")):
+        if frequency in value:
+            value = value.replace(frequency, "") + "/" + period
+    value = re.sub(r"\bper\s+", "/", value)
+    return re.sub(r"\s+", "", value).replace("percent", "%")
 
 
 def detect_unsupported_metrics(original: str, proposed: str) -> list[str]:
@@ -175,13 +190,8 @@ def detect_unsupported_metrics(original: str, proposed: str) -> list[str]:
     duration, or throughput result.  Numeric tokens without a unit are not
     treated as metrics so normal sentence numbering does not create noise.
     """
-    def normalize(metric: str) -> str:
-        value = metric.lower().replace(",", "").replace("+", "")
-        value = re.sub(r"\s+", "", value)
-        return value.replace("percent", "%")
-
-    original_metrics = {normalize(metric) for metric in _METRIC_CLAIM_RE.findall(original)}
-    proposed_metrics = {normalize(metric) for metric in _METRIC_CLAIM_RE.findall(proposed)}
+    original_metrics = {_normalize_metric(metric) for metric in _METRIC_CLAIM_RE.findall(original)}
+    proposed_metrics = {_normalize_metric(metric) for metric in _METRIC_CLAIM_RE.findall(proposed)}
     return sorted(proposed_metrics - original_metrics)
 
 
@@ -782,7 +792,7 @@ def validate_final_tailored_resume(
         metrics = set()
         if isinstance(data, str):
             for m in _METRIC_CLAIM_RE.findall(data):
-                norm = m.lower().replace(",", "").replace("+", "").replace(" ", "").replace("percent", "%")
+                norm = _normalize_metric(m)
                 metrics.add(norm)
         elif isinstance(data, list):
             for item in data:

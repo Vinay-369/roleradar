@@ -53,6 +53,7 @@ class Collections:
     RESUME_VERSIONS = "resume_versions"
     RESUME_ANALYSES = "resume_analyses"
     JOBS = "jobs"
+    JOB_SCHEDULES = "job_schedules"
     JOB_MATCHES = "job_matches"
     APPLICATIONS = "applications"
     SKILL_GAPS = "skill_gaps"

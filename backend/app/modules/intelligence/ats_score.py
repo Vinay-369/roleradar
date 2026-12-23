@@ -107,7 +107,7 @@ def _keyword_coverage(resume_text: str, jd_text: str) -> int:
 def _normalise_skill(value: str) -> str:
     """Return one comparison key for aliases and punctuation variants."""
     canonical = canonicalize_skill_name(value)
-    return re.sub(r"[^a-z0-9]+", " ", canonical.casefold()).strip()
+    return re.sub(r"[^a-z0-9+#.]+", " ", canonical.casefold()).strip().rstrip(".")
 
 
 def _target_terms(
@@ -159,7 +159,9 @@ def _target_coverage(
 
     def covered(skill: str) -> bool:
         key = _normalise_skill(skill)
-        return key in resume_terms or bool(key and re.search(rf"(?<![a-z0-9]){re.escape(key)}(?![a-z0-9])", resume_normalized))
+        return key in resume_terms or bool(key and re.search(
+            rf"(?<![a-z0-9+#]){re.escape(key)}(?![a-z0-9+#])", resume_normalized
+        ))
 
     required_hits = sum(covered(skill) for skill in required_skills)
     preferred_hits = sum(covered(skill) for skill in preferred_skills)
@@ -187,9 +189,16 @@ def _check_knockout(resume_text: str, jd_text: str) -> tuple[bool, str | None]:
     return True, None
 
 
-def _calculate_keyword_density(resume_text: str, jd_text: str) -> tuple[int, float, bool]:
-    jd_keywords = _extract_keywords(jd_text)
-    resume_words = [w.lower() for w in re.findall(r"[a-zA-Z0-9+.#-]+", resume_text)]
+def _calculate_keyword_density(
+    resume_text: str, jd_text: str, targets: list[str] | None = None
+) -> tuple[int, float, bool]:
+    # Ignore sentence punctuation while preserving Node.js, .NET, C++ and C#.
+    def tokens(text: str) -> list[str]:
+        return re.findall(r"\.?[a-z0-9][a-z0-9+#-]*(?:\.[a-z0-9+#-]+)*", text.lower())
+
+    jd_keywords = {w for w in tokens(jd_text) if len(w) >= 2 and w not in STOPWORDS}
+    jd_keywords.update(t.lower() for t in targets or [] if tokens(t) == [t.lower()])
+    resume_words = tokens(resume_text)
     total_resume_words = max(1, len(resume_words))
 
     if not jd_keywords:
@@ -297,7 +306,9 @@ def compute_ats_score(
 
     # Density remains a stuffing guard, while coverage is based on actual
     # technical targets rather than all words in the job description.
-    _, keyword_density, over_optimization_warning = _calculate_keyword_density(resume_text, jd_text)
+    _, keyword_density, over_optimization_warning = _calculate_keyword_density(
+        resume_text, jd_text, target_required + target_preferred
+    )
     keyword_coverage = target_keyword_coverage if target_required or target_preferred else 0
 
     # Category 1: Technical Keywords (Weight: 40 Points)

@@ -5,7 +5,7 @@ is scoped to the authenticated user.
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from app.core.ai_service.service import AIService, get_ai_service
+from app.core.ai_service.service import AIService, GeminiBackupReply, get_ai_service
 from app.core.config import get_settings
 from app.core.rate_limit import rate_limit
 from app.db.mongo import get_db
@@ -180,6 +180,7 @@ async def send_message(
     )
     return ChatResponse(
         reply=reply,
+        is_fallback=isinstance(reply, GeminiBackupReply),
         grounded=grounded,
         conversation_id=conv_id,
         resume_suggestion=resume_suggestion,

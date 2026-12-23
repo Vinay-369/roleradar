@@ -15,10 +15,12 @@ Phase 4: generate_resume_rewrite/generate_cover_letter,
 Phase 7: generate_skill_gap_explanation/generate_learning_plan/
 generate_interview_questions/evaluate_interview_answer/chat).
 """
+import asyncio
 from datetime import datetime, timezone
+import httpx
 from typing import Any
 
-from app.core.ai_service.factory import build_provider
+from app.core.ai_service.factory import build_copilot_backup, build_provider
 from app.core.ai_service.prompts.tailoring import (
     TAILORING_PROMPT_VERSION,
     TAILORING_SYSTEM_PROMPT,
@@ -44,6 +46,14 @@ from app.modules.chatbot.context import CopilotContext
 from app.core.ai_service.structured_output import generate_structured
 from app.core.config import Settings
 from app.db.mongo import Collections, get_collection
+
+
+class GeminiBackupReply(str):
+    """Mark this turn only, without sharing routing state across requests."""
+
+
+class ProviderNotice(str):
+    """A provider failure message cannot be a grounded answer."""
 
 
 class AIService:
@@ -669,22 +679,28 @@ class AIService:
             is_resume_attachment=is_resume_attachment,
         )
 
-        chat_model = getattr(self._settings, "OLLAMA_CHAT_MODEL", None) or getattr(self._settings, "COPILOT_MODEL", None)
+        chat_model = self._settings.COPILOT_MODEL
+        if self._settings.AI_PROVIDER == "ollama":
+            chat_model = self._settings.OLLAMA_CHAT_MODEL or chat_model
+        backup = build_copilot_backup(self._settings)
+        used_backup = False
+        prompts = dict(system_prompt=COPILOT_SYSTEM_PROMPT, user_prompt=user_prompt, json_mode=False)
 
         try:
-            try:
-                reply = await self._provider.complete(
-                    system_prompt=COPILOT_SYSTEM_PROMPT,
-                    user_prompt=user_prompt,
-                    json_mode=False,
-                    model_override=chat_model,
-                )
-            except TypeError:
-                reply = await self._provider.complete(
-                    system_prompt=COPILOT_SYSTEM_PROMPT,
-                    user_prompt=user_prompt,
-                    json_mode=False,
-                )
+            if backup is None:
+                reply = await self._provider.complete(**prompts, model_override=chat_model)
+            else:
+                try:
+                    reply = await asyncio.wait_for(
+                        self._provider.complete(**prompts, model_override=chat_model),
+                        timeout=self._settings.COPILOT_GEMINI_FALLBACK_SECONDS,
+                    )
+                    if not reply.strip():
+                        raise ValueError("Empty local response")
+                except (asyncio.TimeoutError, httpx.HTTPError, ValueError, KeyError, IndexError):
+                    used_backup = True
+                    chat_model = self._settings.CLOUD_FALLBACK_MODEL
+                    reply = await backup.complete(**prompts)
             # Guard: if the model returns a response that mentions being unable to
             # read an image (which can happen with vision-capable models that reject
             # base64 payloads in text), rephrase it into a user-friendly message.
@@ -711,19 +727,25 @@ class AIService:
                 operation="chat",
                 user_id=context.user_id,
                 status="success",
-                meta={"prompt_version": CHAT_PROMPT_VERSION, "model": chat_model or "default"},
+                meta={"prompt_version": CHAT_PROMPT_VERSION, "model": chat_model or "default", "gemini_backup": used_backup},
             )
+            if used_backup:
+                return GeminiBackupReply(f"{reply}\n\n*Answered by Gemini backup.*")
             return reply
         except Exception as exc:
             import logging
-            logging.getLogger("roleradar.ai").error("LLM chat request failed: %s", exc)
+            logging.getLogger("roleradar.ai").error("Chat request failed (%s)", type(exc).__name__)
             await self._log_operation(
                 operation="chat",
                 user_id=context.user_id,
                 status="failure",
-                meta={"prompt_version": CHAT_PROMPT_VERSION, "error": str(exc)},
+                meta={"prompt_version": CHAT_PROMPT_VERSION, "error": type(exc).__name__, "gemini_backup": used_backup},
             )
-            return (
+            if used_backup or self._settings.AI_PROVIDER == "cloud_fallback":
+                return ProviderNotice("Career Copilot could not get a cloud response. Please try again or check the provider configuration and quota.")
+            if self._settings.AI_PROVIDER != "ollama":
+                return ProviderNotice("Career Copilot could not reach the configured AI provider. Please try again.")
+            return ProviderNotice(
                 "### ⚠️ Local AI Connection Notice\n\n"
                 "Career Copilot was unable to reach your local AI model (Ollama).\n\n"
                 "**To restore real-time AI responses:**\n"

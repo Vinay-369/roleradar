@@ -1,11 +1,5 @@
 """
-Optional cloud fallback provider. Not used by default — the exhibition
-build runs entirely on a local model. This exists only so that, if a
-demo machine can't run a local model fast enough, you can flip
-AI_PROVIDER=cloud_fallback in .env without touching any business logic.
-
-Deliberately supports only a minimal, provider-agnostic call shape;
-extend the branch for whichever cloud SDK you actually wire up.
+Cloud provider for direct requests and opt-in Gemini backup for local Copilot.
 """
 import httpx
 
@@ -44,7 +38,7 @@ class CloudFallbackProvider:
         api_key = (self._settings.CLOUD_FALLBACK_API_KEY or "").strip("'\" \t\r\n")
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
+            f"{model}:generateContent"
         )
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
@@ -54,11 +48,16 @@ class CloudFallbackProvider:
             payload["generationConfig"] = {"response_mime_type": "application/json"}
 
         async with httpx.AsyncClient(timeout=self._settings.AI_REQUEST_TIMEOUT_SECONDS) as client:
-            resp = await client.post(url, json=payload)
+            resp = await client.post(url, json=payload, headers={"x-goog-api-key": api_key})
             if resp.status_code != 200:
-                raise RuntimeError(f"Gemini API error ({resp.status_code}): {resp.text}")
+                raise RuntimeError(f"Gemini API error ({resp.status_code})")
             data = resp.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"]
+            candidates = data.get("candidates") or []
+            parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+            reply = "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
+            if not reply:
+                raise RuntimeError("Gemini returned no answer text")
+            return reply
 
     async def _complete_openai_compatible(self, system_prompt: str, user_prompt: str, json_mode: bool, model_override: str | None = None) -> str:
         provider = self._settings.CLOUD_FALLBACK_PROVIDER.lower()

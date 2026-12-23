@@ -37,7 +37,24 @@ export function AppShell() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const mainContentRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const resetDrawer = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
+    desktop.addEventListener("change", resetDrawer);
+    return () => desktop.removeEventListener("change", resetDrawer);
+  }, [mobileMenuOpen]);
+
+  function closeDrawer() {
+    if (!mobileMenuOpen) return;
+    setMobileMenuOpen(false);
+    requestAnimationFrame(() => menuTrigger.current?.focus());
+  }
 
   const isHome = location.pathname === "/" || location.pathname === "/dashboard";
   const pageTitle = getPageTitle(location.pathname);
@@ -81,7 +98,7 @@ export function AppShell() {
   return (
     <div className="rr-workspace-scale flex h-screen overflow-hidden flex-col md:flex-row bg-ink-50">
       {/* Mobile Top Header Bar */}
-      <header className="rr-mobile-header md:hidden flex items-center justify-between px-4 py-3 bg-white text-ink-900 border-b border-ink-100 shrink-0 z-30">
+      <header inert={mobileMenuOpen} className="rr-mobile-header md:hidden flex items-center justify-between px-4 py-3 bg-white text-ink-900 border-b border-ink-100 shrink-0 z-30">
         <div className="flex items-center gap-2.5">
           {!isHome && (
             <button
@@ -115,6 +132,9 @@ export function AppShell() {
           </button>
           <button
             onClick={() => setMobileMenuOpen(true)}
+            ref={menuTrigger}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="workspace-navigation"
             className="p-1.5 rounded-lg text-ink-600 hover:text-ink-950 hover:bg-ink-50 transition-colors"
             aria-label="Open navigation menu"
           >
@@ -126,13 +146,13 @@ export function AppShell() {
       {/* Sidebar (Fixed drawer on mobile, static on desktop) */}
       <Sidebar
         mobileOpen={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
+        onClose={closeDrawer}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
       />
 
       {/* Main Content Area with Universal Top Bar */}
-      <div className="rr-theme-content flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
+      <div inert={mobileMenuOpen} className="rr-theme-content flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
         {/* Desktop Top Navigation Bar */}
         <header className="rr-topbar hidden md:flex items-center justify-between px-4 py-3 lg:px-8 bg-white border-b border-ink-100 shrink-0 z-20">
           {/* Left: Breadcrumbs & Back */}

@@ -1,0 +1,14 @@
+# Optional overlay for direct Gemini access in a production deployment.
+services:
+  app:
+    environment:
+      AI_PROVIDER: cloud_fallback
+      CLOUD_FALLBACK_PROVIDER: gemini
+      CLOUD_FALLBACK_MODEL: ${CLOUD_FALLBACK_MODEL:-gemini-3.1-flash-lite}
+    secrets:
+      - source: gemini_key
+        target: CLOUD_FALLBACK_API_KEY
+
+secrets:
+  gemini_key:
+    environment: CLOUD_FALLBACK_API_KEY

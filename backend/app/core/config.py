@@ -4,7 +4,8 @@ All environment-dependent values live here — never hardcode secrets,
 model names, or provider choices elsewhere in the codebase.
 """
 from functools import lru_cache
-from pydantic import model_validator
+from pathlib import Path
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,13 +55,15 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = "cloud_fallback"  # "ollama" | "lmstudio" | "cloud_fallback"
 
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_NUM_THREAD: int | None = Field(default=None, ge=1)
     OLLAMA_MODEL: str = "phi4-mini:latest"  # Fast, accurate local model
     OLLAMA_CHAT_MODEL: str | None = None  # Uses OLLAMA_MODEL or auto-detects available installed model
     COPILOT_MODEL: str | None = None
     LMSTUDIO_BASE_URL: str = "http://localhost:1234/v1"
     LMSTUDIO_MODEL: str = "local-model"
 
-    # Optional cloud fallback — only used if AI_PROVIDER=cloud_fallback
+    # Local Copilot only. Leave unset to prevent sending local chats to Gemini.
+    COPILOT_GEMINI_FALLBACK_SECONDS: float | None = Field(default=None, gt=0)
     CLOUD_FALLBACK_PROVIDER: str | None = None  # "gemini" | "openai"
     CLOUD_FALLBACK_API_KEY: str | None = None
     CLOUD_FALLBACK_MODEL: str | None = None
@@ -123,6 +126,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
+        if self.AI_PROVIDER in ("ollama", "lmstudio") and self.COPILOT_GEMINI_FALLBACK_SECONDS is not None:
+            if self.COPILOT_GEMINI_FALLBACK_SECONDS >= self.COPILOT_REQUEST_TIMEOUT_SECONDS:
+                raise ValueError("Gemini fallback must start before the Copilot timeout.")
+            if (self.CLOUD_FALLBACK_PROVIDER or "").lower() != "gemini" or not (self.CLOUD_FALLBACK_API_KEY or "").strip():
+                raise ValueError("Copilot fallback requires the Gemini provider and a server-side API key.")
         if self.JOB_REFRESH_INTERVAL_MINUTES < 0:
             raise ValueError("JOB_REFRESH_INTERVAL_MINUTES must be zero or greater.")
         if self.PUBLIC_AGGREGATOR_REFRESH_INTERVAL_MINUTES < 0:
@@ -156,4 +164,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    secret_dir = Path("/run/secrets")
+    return Settings(_secrets_dir=secret_dir if secret_dir.is_dir() else None)

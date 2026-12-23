@@ -1,4 +1,4 @@
-import { apiClient } from "./apiClient";
+import { aiRequestOptions, apiClient } from "./apiClient";
 
 export type ChangeStatus = "PENDING" | "APPROVED" | "REJECTED" | "NEEDS_USER_INPUT";
 
@@ -277,7 +277,7 @@ export function getRequirementStatusInfo(status?: string): RequirementStatusInfo
 }
 
 export async function generateTailoring(jobId: string): Promise<TailoredResume> {
-  const res = await apiClient.post<TailoredResume>("/tailoring/generate", { job_id: jobId });
+  const res = await apiClient.post<TailoredResume>("/tailoring/generate", { job_id: jobId }, aiRequestOptions);
   return res.data;
 }
 
@@ -286,7 +286,7 @@ export async function generateCustomTailoring(company: string, roleTitle: string
     custom_company: company,
     custom_role_title: roleTitle,
     custom_jd_text: jdText,
-  });
+  }, aiRequestOptions);
   return res.data;
 }
 

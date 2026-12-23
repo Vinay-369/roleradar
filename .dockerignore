@@ -1,4 +1,16 @@
 .git
+.env
+.env.*
+**/.env
+**/.env.*
+**/.npmrc
+**/.pytest_cache
+**/*.pem
+**/*.key
+.agent
+.claude
+.kilo
+.planning
 .github
 .venv
 backend/.venv

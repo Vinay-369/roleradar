@@ -20,6 +20,31 @@ from app.modules.resume import services as resume_services
 from app.modules.tailoring.schemas import GenerateTailoringRequest
 
 
+def test_cloud_key_from_mounted_secret(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLOUD_FALLBACK_API_KEY", raising=False)
+    (tmp_path / "CLOUD_FALLBACK_API_KEY").write_text("test-mounted-key\n", encoding="utf-8")
+    config = Settings(_env_file=None, _secrets_dir=tmp_path)
+    assert config.CLOUD_FALLBACK_API_KEY == "test-mounted-key"
+
+
+@pytest.mark.asyncio
+async def test_production_api_responses_are_not_cached(monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    from app import main
+
+    config = Settings(_env_file=None, ENV="production", JWT_SECRET="synthetic-test-secret-for-production-checks")
+    monkeypatch.setattr(main, "get_settings", lambda: config)
+    app = main.create_app()
+    assert app.openapi_url is None
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test.local") as client:
+        for path, expected in ("/api/health/live", 200), ("/api/unknown-route", 404):
+            response = await client.get(path)
+            assert response.status_code == expected
+            assert response.headers["cache-control"] == "no-store"
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert "max-age=" in response.headers["strict-transport-security"]
+
+
 @pytest.fixture
 def db():
     client = AsyncMongoMockClient()

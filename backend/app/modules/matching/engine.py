@@ -61,17 +61,21 @@ class MatchResult:
 def _skill_match(
     candidate_skills: list[str], required_skills: list[str], embedder: EmbeddingProvider, threshold: float = 0.55
 ) -> tuple[int | None, SkillMatchDetail]:
-    if not required_skills:
-        return None, SkillMatchDetail()
-
     def canonical_key(value: str) -> str:
         return canonicalize_skill_name(value).casefold().strip()
+
+    # Count each technology once, retaining the first label for explanations.
+    requirements: dict[str, str] = {}
+    for skill in required_skills:
+        if key := canonical_key(skill):
+            requirements.setdefault(key, skill.strip())
+    if not requirements:
+        return None, SkillMatchDetail()
 
     candidate_lower = [canonical_key(s) for s in candidate_skills if str(s).strip()]
     detail = SkillMatchDetail()
 
-    for req in required_skills:
-        req_lower = canonical_key(req)
+    for req_lower, req in requirements.items():
         if req_lower in candidate_lower:
             detail.matched.append(req)
             continue
@@ -81,7 +85,7 @@ def _skill_match(
         else:
             detail.missing.append(req)
 
-    score = round(((len(detail.matched) + 0.6 * len(detail.partial)) / len(required_skills)) * 100)
+    score = round(((len(detail.matched) + 0.6 * len(detail.partial)) / len(requirements)) * 100)
     return min(100, score), detail
 
 

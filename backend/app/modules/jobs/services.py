@@ -6,6 +6,7 @@ import threading
 import uuid
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo.errors import DuplicateKeyError
 
 from app.core.caching import get_cached_jd_requirements, set_cached_jd_requirements
 from app.core.config import Settings, get_settings
@@ -15,7 +16,7 @@ from app.modules.jobs.providers import CuratedJobProvider
 from app.modules.jobs.skill_vocabulary import extract_skills_from_text
 from app.modules.jobs.taxonomy import RequirementCategory, StructuredJobRequirements, analyze_job_description
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.modules.jobs.deduplication import deduplicate_opportunities
 from app.modules.jobs.url_classifier import ApplicationUrlType, classify_application_url
@@ -138,6 +139,41 @@ def has_configured_public_aggregators(settings: Settings) -> bool:
     )
 
 
+async def _run_due_refresh(db: AsyncIOMotorDatabase, settings: Settings, interval_seconds: int):
+    """Claim one scheduled run across API workers sharing this database."""
+    schedules = db[Collections.JOB_SCHEDULES]
+    now = datetime.now(timezone.utc)
+    owner = uuid.uuid4().hex
+    schedule_id = "live_jobs"
+    try:
+        # If another worker already claimed the run, the filter misses and
+        # MongoDB's unique _id prevents the upsert from creating a second one.
+        await schedules.update_one(
+            {
+                "_id": schedule_id,
+                "started_at": {"$lte": now - timedelta(seconds=interval_seconds)},
+                "lease_until": {"$lte": now},
+            },
+            {"$set": {
+                "owner": owner,
+                "started_at": now,
+                "lease_until": now + timedelta(seconds=settings.JOB_REFRESH_TIMEOUT_SECONDS + 30),
+            }},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        return None
+
+    report = await refresh_live_jobs(db, settings, {}, include_report=True)
+    # Keep the start time to prevent a staggered worker repeating the run.
+    # On cancellation/crash, the lease instead expires without a release.
+    await schedules.update_one(
+        {"_id": schedule_id, "owner": owner},
+        {"$set": {"lease_until": datetime.now(timezone.utc)}},
+    )
+    return report
+
+
 async def scheduled_job_refresh_loop(db: AsyncIOMotorDatabase, settings: Settings) -> None:
     """Refresh configured official ATS boards periodically until application shutdown."""
     if getattr(settings, "JOB_SOURCE_MODE", "curated") != "direct_ats":
@@ -155,7 +191,7 @@ async def scheduled_job_refresh_loop(db: AsyncIOMotorDatabase, settings: Setting
     interval_seconds = min(intervals) * 60
     while True:
         try:
-            report = await refresh_live_jobs(db, settings, {}, include_report=True)
+            report = await _run_due_refresh(db, settings, interval_seconds)
             if isinstance(report, dict):
                 logger.info(
                     "Scheduled direct ATS refresh completed status=%s active=%s",

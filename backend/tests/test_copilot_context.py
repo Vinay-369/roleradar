@@ -12,6 +12,42 @@ from app.modules.resume import repositories as resume_repo
 
 
 @pytest.mark.asyncio
+async def test_local_chat_respects_longer_copilot_budget(monkeypatch):
+    import httpx
+    from app.core.ai_service.providers.ollama_provider import OllamaProvider
+
+    requests = []
+
+    async def respond(client, url, **kwargs):
+        requests.append((client.timeout.read, kwargs["json"]["options"]["num_thread"]))
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"message": {"content": "ok"}})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", respond)
+    provider = OllamaProvider(Settings(
+        AI_REQUEST_TIMEOUT_SECONDS=120, COPILOT_REQUEST_TIMEOUT_SECONDS=180, OLLAMA_NUM_THREAD=4,
+    ))
+    await provider.complete("system", "chat")
+    await provider.complete("system", "tailor", json_mode=True)
+    assert requests == [(180, 4), (120, 4)]
+
+
+@pytest.mark.asyncio
+async def test_copilot_timeout_reports_configured_limit(monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock
+    from app.modules.chatbot import services
+    from app.modules.chatbot.context import CopilotContext
+    from app.core.ai_service.service import AIService
+
+    monkeypatch.setattr(services, "build_copilot_context", AsyncMock(return_value=CopilotContext(user_id="test")))
+    service = AIService(Settings(AI_PROVIDER="mock", COPILOT_REQUEST_TIMEOUT_SECONDS=180))
+    monkeypatch.setattr(service, "chat", AsyncMock(side_effect=asyncio.TimeoutError))
+    reply, grounded, _, _ = await services.handle_chat_message(service, "test", "My skills?")
+    assert "180-second limit" in reply
+    assert not grounded
+
+
+@pytest.mark.asyncio
 async def test_mock_copilot_returns_plain_text_for_resume_questions():
     from app.core.ai_service.service import AIService
     from app.modules.chatbot.context import CopilotContext

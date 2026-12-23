@@ -1,4 +1,4 @@
-import { apiClient } from "./apiClient";
+import { aiRequestOptions, apiClient } from "./apiClient";
 
 export type AttachmentPayload = {
   filename: string;
@@ -91,7 +91,7 @@ export async function sendChatMessage(
     message,
     conversation_id: conversationId,
     attachment,
-  });
+  }, aiRequestOptions);
   return res.data;
 }
 

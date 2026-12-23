@@ -519,7 +519,7 @@ export function Copilot() {
       recognitionRef.current = recognition;
       setIsRecording(true);
       toast.info("Listening... Speak clearly into your microphone.");
-    } catch (err) {
+    } catch {
       toast.error("Could not access microphone.");
       setIsRecording(false);
     }
@@ -559,6 +559,8 @@ export function Copilot() {
     }
   }
 
+  const sendPrompt = sendMutation.mutate;
+
   // Auto-send URL prompt if passed (e.g. from Jobs, Internships, or Interview prep)
   useEffect(() => {
     if (urlPrompt && autoSentPromptRef.current !== urlPrompt) {
@@ -587,12 +589,12 @@ export function Copilot() {
       setInput("");
       setActiveAttachment(null);
 
-      sendMutation.mutate({
+      sendPrompt({
         message: urlPrompt,
         convId: undefined,
       });
     }
-  }, [urlPrompt, urlRole, urlCompany, urlCategory, setSearchParams]);
+  }, [urlPrompt, urlRole, urlCompany, urlCategory, setSearchParams, sendPrompt]);
 
   function handleCopy(text: string, index: number) {
     navigator.clipboard.writeText(text);

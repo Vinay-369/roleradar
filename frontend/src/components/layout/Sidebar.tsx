@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard, FileText, Copy, Target,
@@ -61,6 +62,10 @@ export function Sidebar({
   onToggleCollapsed?: () => void;
 }) {
   const { theme, toggleTheme } = useTheme();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (mobileOpen) closeButton.current?.focus();
+  }, [mobileOpen]);
 
   return (
     <>
@@ -74,10 +79,15 @@ export function Sidebar({
       )}
 
       <aside
-        className={`rr-sidebar fixed md:static inset-y-0 left-0 z-50 w-[15.5rem] shrink-0 bg-white text-ink-900 h-screen overflow-y-auto px-3.5 py-5 flex flex-col transition-all duration-200 ease-in-out md:translate-x-0 ${
+        id="workspace-navigation"
+        aria-label="Workspace navigation"
+        onKeyDown={(event) => {
+          if (mobileOpen && event.key === "Escape") onClose?.();
+        }}
+        className={`rr-sidebar fixed md:static inset-y-0 left-0 z-50 w-[15.5rem] shrink-0 bg-white text-ink-900 h-screen overflow-y-auto px-3.5 py-5 flex flex-col transition-[translate,width,padding] duration-200 ease-in-out md:translate-x-0 ${
           collapsed ? "md:w-16 md:px-2" : ""
         } ${
-          mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0"
+          mobileOpen ? "translate-x-0 shadow-2xl" : "invisible -translate-x-full md:visible md:translate-x-0"
         }`}
       >
         <div className={`px-2 mb-7 flex items-center ${collapsed ? "md:flex-col md:items-end md:gap-2" : "justify-between"}`}>
@@ -115,6 +125,7 @@ export function Sidebar({
             <button
               onClick={onClose}
               className="p-1 rounded-md text-ink-500 hover:text-ink-900 hover:bg-ink-50 md:hidden transition-colors"
+              ref={closeButton}
               aria-label="Close menu"
             >
               <X size={18} />
@@ -167,7 +178,7 @@ export function Sidebar({
             to="/settings"
             onClick={onClose}
             className={({ isActive }) =>
-              `flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-all ${collapsed ? "md:justify-center md:px-0" : ""} ${
+              `flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors ${collapsed ? "md:justify-center md:px-0" : ""} ${
                 isActive
                    ? "border-l-4 border-indigo-600 bg-indigo-50 text-indigo-700 font-semibold"
                    : "text-ink-600 hover:text-indigo-700 hover:bg-indigo-50/70"

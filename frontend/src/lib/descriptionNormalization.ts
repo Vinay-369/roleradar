@@ -34,34 +34,34 @@ export interface JobPresentationResult {
 }
 
 const FORBIDDEN_METADATA_PATTERNS = [
-  /^\s*(?:tariff\s*area|legal\s*entity(?:\s*\(acronym\))?|global\s*salary(?:\s*level)?|division(?:\s*full\s*name|\s*identifiers)?|local\s*grade|cost\s*center|entity\s*acronym|direct\s*or\s*indirect|working\s*(?:location|country|hours)|position\s*type|brands)\s*[:\-]/i,
+  /^\s*(?:tariff\s*area|legal\s*entity(?:\s*\(acronym\))?|global\s*salary(?:\s*level)?|division(?:\s*full\s*name|\s*identifiers)?|local\s*grade|cost\s*center|entity\s*acronym|direct\s*or\s*indirect|working\s*(?:location|country|hours)|position\s*type|brands)\s*[:-]/i,
 ];
 
 // Patterns identifying section heading lines
 const HEADING_PATTERNS: { category: string; regex: RegExp }[] = [
   {
     category: "overview",
-    regex: /^(?:company\s*description|about\s*(?:the\s*)?company|about\s*us|who\s*we\s*are|who\s*are\s*we|the\s*opportunity|role\s*overview|job\s*summary|overview|about\s*the\s*role|summary)\s*[:\-]?$/i,
+    regex: /^(?:company\s*description|about\s*(?:the\s*)?company|about\s*us|who\s*we\s*are|who\s*are\s*we|the\s*opportunity|role\s*overview|job\s*summary|overview|about\s*the\s*role|summary)\s*[:-]?$/i,
   },
   {
     category: "responsibilities",
-    regex: /^(?:job\s*description|role\s*description|what\s*you(?:'ll|’ll|\s*will)\s*do|key\s*responsibilities|responsibilities|tasks\s*(?:\/|and)\s*responsibilities|duties|roles?\s*and\s*responsibilities)\s*[:\-]?$/i,
+    regex: /^(?:job\s*description|role\s*description|what\s*you(?:'ll|’ll|\s*will)\s*do|key\s*responsibilities|responsibilities|tasks\s*(?:\/|and)\s*responsibilities|duties|roles?\s*and\s*responsibilities)\s*[:-]?$/i,
   },
   {
     category: "requirements",
-    regex: /^(?:requirements|must\s*have(?:\s*qualifications)?|required\s*skills(?:\s*set)?|expected\s*skill\s*set|expected\s*skills|technical\s*skillset|key\s*skills|what\s*you(?:'ll|’ll|\s*will)\s*need|minimum\s*qualifications|basic\s*qualifications)\s*[:\-]?$/i,
+    regex: /^(?:requirements|must\s*have(?:\s*qualifications)?|required\s*skills(?:\s*set)?|expected\s*skill\s*set|expected\s*skills|technical\s*skillset|key\s*skills|what\s*you(?:'ll|’ll|\s*will)\s*need|minimum\s*qualifications|basic\s*qualifications)\s*[:-]?$/i,
   },
   {
     category: "preferred",
-    regex: /^(?:preferred\s*qualifications|nice[- ]to[- ]have|good\s*to\s*have|bonus\s*points|desired\s*skills|preferred\s*skills|plus)\s*[:\-]?$/i,
+    regex: /^(?:preferred\s*qualifications|nice[- ]to[- ]have|good\s*to\s*have|bonus\s*points|desired\s*skills|preferred\s*skills|plus)\s*[:-]?$/i,
   },
   {
     category: "qualifications",
-    regex: /^(?:qualifications?|educational\s*requirements?|education(?:\s*and\s*experience)?|eligibility)\s*[:\-]?$/i,
+    regex: /^(?:qualifications?|educational\s*requirements?|education(?:\s*and\s*experience)?|eligibility)\s*[:-]?$/i,
   },
   {
     category: "additional",
-    regex: /^(?:additional\s*information(?:\s*\/\s*experience)?|what\s*else\??|benefits|perks|working\s*conditions|other\s*skills|our\s*values|equal\s*opportunity|eeo\s*statement)\s*[:\-]?$/i,
+    regex: /^(?:additional\s*information(?:\s*\/\s*experience)?|what\s*else\??|benefits|perks|working\s*conditions|other\s*skills|our\s*values|equal\s*opportunity|eeo\s*statement)\s*[:-]?$/i,
   },
 ];
 
@@ -87,7 +87,7 @@ function normalizeKey(str: string): string {
 }
 
 function matchCategory(line: string): string | null {
-  const clean = line.replace(/^#+\s*/, "").replace(/[:\-]+$/, "").trim();
+  const clean = line.replace(/^#+\s*/, "").replace(/[:-]+$/, "").trim();
   if (!clean || clean.length > 70) return null;
   for (const hp of HEADING_PATTERNS) {
     if (hp.regex.test(clean)) {
@@ -153,7 +153,7 @@ export function normalizeJobDescriptionPresentation(params: {
       if (currentSec.items.length > 0 || currentSec.title) {
         sections.push(currentSec);
       }
-      const titleClean = line.replace(/^#+\s*/, "").replace(/[:\-]+$/, "").trim();
+      const titleClean = line.replace(/^#+\s*/, "").replace(/[:-]+$/, "").trim();
       currentSec = {
         category: detectedCat || "other",
         title: titleClean,
@@ -214,7 +214,7 @@ export function normalizeJobDescriptionPresentation(params: {
         if (!k) continue;
 
         // If item is role logistics/metadata (e.g. "Location: ...", "Job position: ..."), route to additionalSec
-        if (/^(?:job\s*position|location|department|experience|employment\s*type|contract\s*type)\s*[:\-].*/i.test(item.text.trim())) {
+        if (/^(?:job\s*position|location|department|experience|employment\s*type|contract\s*type)\s*[:-].*/i.test(item.text.trim())) {
           if (!additionalSec) {
             additionalSec = { title: "Additional Information", items: [item] };
           } else {
