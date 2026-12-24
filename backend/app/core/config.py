@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     OLLAMA_NUM_THREAD: int | None = Field(default=None, ge=1)
     OLLAMA_MODEL: str = "phi4-mini:latest"  # Fast, accurate local model
     OLLAMA_CHAT_MODEL: str | None = None  # Uses OLLAMA_MODEL or auto-detects available installed model
+    OLLAMA_AUTO_START: bool = False
     COPILOT_MODEL: str | None = None
     LMSTUDIO_BASE_URL: str = "http://localhost:1234/v1"
     LMSTUDIO_MODEL: str = "local-model"
@@ -67,6 +68,7 @@ class Settings(BaseSettings):
     CLOUD_FALLBACK_PROVIDER: str | None = None  # "gemini" | "openai"
     CLOUD_FALLBACK_API_KEY: str | None = None
     CLOUD_FALLBACK_MODEL: str | None = None
+    CLOUD_PRIMARY_BACKUP_PROVIDER: str | None = None  # "ollama" for local offline backup
 
     AI_REQUEST_TIMEOUT_SECONDS: int = 300
     COPILOT_REQUEST_TIMEOUT_SECONDS: int = 45

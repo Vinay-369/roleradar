@@ -1,9 +1,11 @@
 import json
 import pytest
 import httpx
+from unittest.mock import AsyncMock
 from app.core.config import Settings
 from app.core.ai_service.factory import build_provider
 from app.core.ai_service.providers.cloud_fallback_provider import CloudFallbackProvider
+from app.core.ai_service.providers.primary_local_backup_provider import PrimaryLocalBackupProvider
 from app.core.ai_service.service import AIService
 from app.core.ai_service.schemas import TailoringResult
 
@@ -66,6 +68,28 @@ async def test_gemini_fallback_call_structure(monkeypatch):
     assert captured_request["headers"]["x-goog-api-key"] == "test_gemini_key"
     assert captured_request["json"]["generationConfig"]["response_mime_type"] == "application/json"
     assert "Gemini response text" in result
+
+
+@pytest.mark.asyncio
+async def test_gemini_primary_falls_back_to_phi4_mini():
+    settings = Settings(
+        AI_PROVIDER="cloud_fallback",
+        CLOUD_FALLBACK_PROVIDER="gemini",
+        CLOUD_FALLBACK_API_KEY="test_gemini_key",
+        CLOUD_PRIMARY_BACKUP_PROVIDER="ollama",
+        OLLAMA_MODEL="phi4-mini:latest",
+    )
+    primary = AsyncMock()
+    primary.complete = AsyncMock(side_effect=RuntimeError("Gemini unavailable"))
+    provider = PrimaryLocalBackupProvider(settings, primary)
+    provider._backup.complete = AsyncMock(return_value="Offline Phi answer")
+
+    result = await provider.complete("system", "question")
+
+    assert result == "Offline Phi answer"
+    assert provider.used_backup is True
+    provider._backup.complete.assert_awaited_once()
+    assert provider._backup.complete.await_args.kwargs["model_override"] == "phi4-mini:latest"
 
 
 @pytest.mark.asyncio

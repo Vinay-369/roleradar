@@ -3,6 +3,7 @@ from app.core.ai_service.providers.base import AIProvider
 from app.core.ai_service.providers.ollama_provider import OllamaProvider
 from app.core.ai_service.providers.lmstudio_provider import LMStudioProvider
 from app.core.ai_service.providers.cloud_fallback_provider import CloudFallbackProvider
+from app.core.ai_service.providers.primary_local_backup_provider import PrimaryLocalBackupProvider
 
 
 from app.core.ai_service.providers.mock_provider import MockAIProvider
@@ -31,5 +32,8 @@ def build_provider(settings: Settings) -> AIProvider:
     if settings.AI_PROVIDER == "lmstudio":
         return LMStudioProvider(settings)
     if settings.AI_PROVIDER == "cloud_fallback":
-        return CloudFallbackProvider(settings)
+        primary = CloudFallbackProvider(settings)
+        if (settings.CLOUD_PRIMARY_BACKUP_PROVIDER or "").lower() == "ollama":
+            return PrimaryLocalBackupProvider(settings, primary)
+        return primary
     raise ValueError(f"Unknown AI_PROVIDER: {settings.AI_PROVIDER}")

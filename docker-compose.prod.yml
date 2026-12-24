@@ -11,7 +11,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:8000"]}
       MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-roleradar}:${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/?authSource=admin
       MONGO_DB_NAME: ${MONGO_DB_NAME:-roleradar}
-      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      AI_PROVIDER: ${AI_PROVIDER:-cloud_fallback}
+      CLOUD_PRIMARY_BACKUP_PROVIDER: ${CLOUD_PRIMARY_BACKUP_PROVIDER:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
       - "${APP_PORT:-8000}:8000"

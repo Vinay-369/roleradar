@@ -5,6 +5,7 @@ services:
       AI_PROVIDER: cloud_fallback
       CLOUD_FALLBACK_PROVIDER: gemini
       CLOUD_FALLBACK_MODEL: ${CLOUD_FALLBACK_MODEL:-gemini-3.1-flash-lite}
+      CLOUD_PRIMARY_BACKUP_PROVIDER: ${CLOUD_PRIMARY_BACKUP_PROVIDER:-ollama}
     secrets:
       - source: gemini_key
         target: CLOUD_FALLBACK_API_KEY

@@ -17,7 +17,8 @@ The backend is organized into feature modules for authentication, profiles, resu
 - **Frontend:** React, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS
 - **Backend:** Python, FastAPI, Pydantic, Motor (MongoDB)
 - **Resume processing and export:** PyMuPDF, spaCy, ReportLab, python-docx
-- **AI providers:** Ollama, LM Studio, or a configured cloud provider
+- **AI providers:** Gemini primary, Phi-4 Mini through Ollama as a local fallback
+- **Semantic matching:** all-MiniLM-L6-v2 sentence embeddings
 - **Tests:** pytest and pytest-asyncio (backend)
 
 ## Requirements
@@ -43,7 +44,7 @@ On Windows PowerShell, use:
 Copy-Item backend/.env.example backend/.env
 ```
 
-Review `backend/.env` and set values for the services you intend to use. The defaults point MongoDB to `mongodb://localhost:27017`. Choose an AI provider and configure its model/service; cloud providers also need their API key. For production, set `ENV=production` and replace `JWT_SECRET` with a cryptographically random secret of at least 32 characters.
+Review `backend/.env` and set values for the services you intend to use. The defaults point MongoDB to `mongodb://localhost:27017`. The default AI configuration uses Gemini as primary, Ollama/Phi-4 Mini as the local fallback, and MiniLM for semantic matching. Gemini requires `CLOUD_FALLBACK_API_KEY`; the local fallback requires Ollama and `phi4-mini:latest`. For production, set `ENV=production` and replace `JWT_SECRET` with a cryptographically random secret of at least 32 characters.
 
 ### 2. Start MongoDB
 
@@ -90,6 +91,8 @@ Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` request
 
 In development mode, backend startup seeds the job data and creates a demo user if one does not already exist. Use the credentials shown in the login screen or the backend seed implementation; change demo credentials and secrets before any production deployment. Production mode does not automatically create the demo user.
 
+The original Forgot password form is for local development only. It allows resetting a registered account by email without ownership verification. Keep development servers on loopback. Signed-in users can change their password in Settings.
+
 ## Build and checks
 
 Run these from their respective directories:
@@ -118,17 +121,19 @@ Backend settings are read from environment variables and `.env`; see [`backend/.
 | --- | --- |
 | `MONGO_URI`, `MONGO_DB_NAME` | MongoDB connection and database |
 | `JWT_SECRET`, `ENV` | Authentication secret and runtime environment |
-| `AI_PROVIDER` | Select `ollama`, `lmstudio`, or `cloud_fallback` |
-| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local Ollama endpoint and model |
+| `AI_PROVIDER` | Set to `cloud_fallback` for Gemini primary routing |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local Ollama endpoint and Phi-4 Mini fallback model |
 | `LMSTUDIO_BASE_URL`, `LMSTUDIO_MODEL` | Local LM Studio endpoint and model |
 | `CLOUD_FALLBACK_PROVIDER`, `CLOUD_FALLBACK_API_KEY`, `CLOUD_FALLBACK_MODEL` | Cloud provider configuration |
-| `COPILOT_GEMINI_FALLBACK_SECONDS` | Optional local wait before Copilot calls Gemini. Leave unset for local-only chat with Ollama or LM Studio. |
+| `CLOUD_PRIMARY_BACKUP_PROVIDER` | Set to `ollama` to fall back from Gemini to the local Phi-4 Mini model |
+| `COPILOT_GEMINI_FALLBACK_SECONDS` | Legacy local-first Copilot wait before a Gemini backup. Leave unset unless using that separate route. |
 | `COPILOT_REQUEST_TIMEOUT_SECONDS` | Overall chat time limit, including any backup attempt. Defaults to 45 seconds. |
 | `JOB_SOURCE_MODE` and provider settings | Job feed behavior and configured sources |
 | `PUBLIC_AGGREGATORS_ENABLED` | Enables the scheduled live fallback lane for fresher/internship coverage |
 | `REMOTIVE_ENABLED`, `ARBEITNOW_ENABLED` | Zero-auth public remote job sources |
 | `JSEARCH_RAPIDAPI_KEY`, `JOOBLE_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Optional higher-volume aggregator credentials |
 | `UPLOAD_DIR`, `GENERATED_DIR`, `MAX_UPLOAD_MB` | Resume file storage and upload limit |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | Semantic matching provider; the default is `sentence_transformer` with `all-MiniLM-L6-v2` |
 
 Keep real credentials in your local environment file or deployment secret store. Do not commit them to version control.
 
@@ -136,11 +141,11 @@ API workers sharing a MongoDB database coordinate scheduled job refreshes throug
 
 ### Gemini and Career Copilot
 
-With `AI_PROVIDER=cloud_fallback` and `CLOUD_FALLBACK_PROVIDER=gemini`, RoleRadar sends AI requests directly to Gemini, including resume tailoring. The word `fallback` in this setting does not add a local attempt.
+With `AI_PROVIDER=cloud_fallback` and `CLOUD_FALLBACK_PROVIDER=gemini`, Gemini is the primary provider for all AI features. Set `CLOUD_PRIMARY_BACKUP_PROVIDER=ollama` to use the locally installed Phi-4 Mini model when Gemini is unavailable.
 
-For local-first Copilot, choose `AI_PROVIDER=ollama` or `AI_PROVIDER=lmstudio`, configure the Gemini key and model, and set `COPILOT_GEMINI_FALLBACK_SECONDS=5`. A local connection failure or an empty reply triggers Gemini immediately. A slow reply triggers it after five seconds. Both attempts share the overall Copilot timeout. Tailoring and interview generation stay with the local provider.
+The optional `COPILOT_GEMINI_FALLBACK_SECONDS` setting provides a separate legacy local-first Copilot route: set `AI_PROVIDER=ollama` or `AI_PROVIDER=lmstudio`, configure Gemini, and set the delay. It is not the recommended route for the Gemini-primary configuration.
 
-**Data sharing.** Backup requests send the Copilot prompt to Gemini, including candidate context, recent conversation history and any extracted attachment text. Leave the backup setting unset to keep those requests local. Restart the backend after editing the environment.
+**Data sharing.** Requests sent to Gemini include the relevant candidate context, conversation history, and extracted attachment text. Requests handled by the local Ollama provider stay on the local machine. Restart the backend after editing the environment.
 
 For fresher and internship coverage, enable `PUBLIC_AGGREGATORS_ENABLED=true`. RoleRadar refreshes these sources out of band, stores the listing timestamp and source URL, and only uses them as a clearly disclosed fallback when no verified direct employer ATS listing is available. This keeps the normal feed fast while providing additional genuine live opportunities.
 
@@ -172,7 +177,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 Set `JWT_SECRET`, `MONGO_INITDB_ROOT_PASSWORD`, and `CORS_ORIGINS` in a deployment secret store or an untracked `.env` file first. The image serves the compiled SPA and API together; terminate TLS and configure the public hostname at the reverse proxy or managed load balancer.
 
-For direct Gemini access, supply `CLOUD_FALLBACK_API_KEY` to Docker Compose through the deployment environment and add the optional overlay. Compose mounts the key under `/run/secrets` for the app. This selects Gemini for all AI features. The default production Compose file still selects Ollama.
+For direct Gemini access, supply `CLOUD_FALLBACK_API_KEY` to Docker Compose through the deployment environment and add the Gemini overlay. Compose mounts the key under `/run/secrets` for the app and selects Gemini for all AI features. Set `CLOUD_PRIMARY_BACKUP_PROVIDER=ollama` only when an accessible local Ollama service is available to the app.
 
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.gemini.yml up -d --build
